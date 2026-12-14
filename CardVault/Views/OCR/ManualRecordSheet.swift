@@ -1,0 +1,127 @@
+import SwiftData
+import SwiftUI
+
+struct ManualRecordSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+
+    @Query(sort: [SortDescriptor(\BankCard.sortOrder), SortDescriptor(\BankCard.createdAt, order: .reverse)])
+    private var allCards: [BankCard]
+
+    let preselectedCard: BankCard?
+
+    @State private var isMonthlySummary = false
+    @State private var selectedCardId: UUID?
+    @State private var amountText = ""
+    @State private var merchant = ""
+    @State private var date = Date()
+    @State private var category: SpendingCategory = .dining
+    @State private var isRefund = false
+    @State private var summarySwipeCount = 1
+    @State private var notes = ""
+
+    init(preselectedCard: BankCard? = nil) {
+        self.preselectedCard = preselectedCard
+    }
+
+    private var activeCards: [BankCard] {
+        allCards.filter { !$0.isArchived }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("录入方式", selection: $isMonthlySummary) {
+                        Text("单笔消费").tag(false)
+                        Text("月度账单汇总").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: isMonthlySummary) { _, isSummary in
+                        if isSummary {
+                            category = .billSummary
+                            if merchant.isEmpty {
+                                let comps = Calendar.current.dateComponents([.month], from: date)
+                                merchant = "\(comps.month ?? 1)月账单汇总"
+                            }
+                        }
+                    }
+                }
+
+                Section("消费信息") {
+                    Picker("归属卡片", selection: $selectedCardId) {
+                        ForEach(activeCards) { card in
+                            Text("\(card.displayTitle) (\(card.lastFourDigits))").tag(Optional(card.id))
+                        }
+                    }
+
+                    TextField("金额（元）", text: $amountText)
+                        .keyboardType(.decimalPad)
+
+                    TextField(isMonthlySummary ? "摘要（如：12月账单汇总）" : "商户 / 摘要（如：星巴克）", text: $merchant)
+
+                    DatePicker("日期", selection: $date, displayedComponents: .date)
+
+                    Picker("分类", selection: $category) {
+                        ForEach(SpendingCategory.allCases) { cat in
+                            Text(cat.displayName).tag(cat)
+                        }
+                    }
+
+                    if isMonthlySummary {
+                        Stepper("计入免年费刷卡笔数：\(summarySwipeCount) 笔", value: $summarySwipeCount, in: 0...50)
+                    } else {
+                        Toggle("这是退款 / 返现（统计时扣减）", isOn: $isRefund)
+                    }
+                }
+
+                Section("备注") {
+                    TextField("可选备注", text: $notes)
+                }
+            }
+            .navigationTitle(isMonthlySummary ? "补录月度汇总" : "手动记一笔")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") { saveRecord() }
+                        .disabled(parsedAmount == nil || selectedCardId == nil)
+                }
+            }
+            .onAppear {
+                selectedCardId = preselectedCard?.id ?? activeCards.first?.id
+            }
+        }
+    }
+
+    private var parsedAmount: Decimal? {
+        guard let dec = Decimal(string: amountText.trimmingCharacters(in: .whitespacesAndNewlines)), dec > 0 else {
+            return nil
+        }
+        return dec
+    }
+
+    private func saveRecord() {
+        guard let amount = parsedAmount,
+              let cardId = selectedCardId,
+              let card = activeCards.first(where: { $0.id == cardId }) else { return }
+
+        let finalMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        let record = SpendingRecord(
+            card: card,
+            amount: amount,
+            date: date,
+            merchant: finalMerchant.isEmpty ? (isMonthlySummary ? "月度账单汇总" : "消费记录") : finalMerchant,
+            category: category,
+            entrySource: isMonthlySummary ? .monthlySummary : .manual,
+            swipeCount: isMonthlySummary ? summarySwipeCount : (isRefund ? 0 : 1),
+            isRefund: isMonthlySummary ? false : isRefund,
+            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        modelContext.insert(record)
+        try? modelContext.save()
+        dismiss()
+    }
+}

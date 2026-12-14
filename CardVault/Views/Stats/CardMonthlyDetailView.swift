@@ -1,0 +1,64 @@
+import SwiftData
+import SwiftUI
+
+struct CardMonthlyDetailView: View {
+    @Environment(\.modelContext) private var modelContext
+
+    let card: BankCard
+    let year: Int
+    let month: Int
+
+    private var monthRecords: [SpendingRecord] {
+        let interval = SpendingStatsEngine.monthInterval(year: year, month: month)
+        return card.records
+            .filter { $0.date >= interval.start && $0.date < interval.end }
+            .sorted { $0.date > $1.date }
+    }
+
+    private var total: Decimal {
+        monthRecords.reduce(Decimal.zero) { $0 + $1.signedAmount }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(total))
+                    .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                    .listRowBackground(Color.clear)
+            }
+
+            Section("\(year)年\(month)月消费明细（共 \(monthRecords.count) 笔）") {
+                if monthRecords.isEmpty {
+                    Text("本月暂无消费记录")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(monthRecords) { rec in
+                        HStack {
+                            Image(systemName: rec.category.systemImage)
+                                .foregroundStyle(.accent)
+                                .frame(width: 24)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(rec.merchant).font(.subheadline)
+                                Text("\(rec.date.formatted(date: .abbreviated, time: .omitted)) · \(rec.category.displayName) · \(rec.entrySource.displayName)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(rec.isRefund ? "+\(CurrencyFormatter.rmb(rec.amount))" : "-\(CurrencyFormatter.rmb(rec.amount))")
+                                .font(.subheadline.monospacedDigit().bold())
+                                .foregroundStyle(rec.isRefund ? .green : .primary)
+                        }
+                    }
+                    .onDelete { offsets in
+                        for idx in offsets {
+                            modelContext.delete(monthRecords[idx])
+                        }
+                        try? modelContext.save()
+                    }
+                }
+            }
+        }
+        .navigationTitle("\(card.displayTitle) · \(month)月")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
