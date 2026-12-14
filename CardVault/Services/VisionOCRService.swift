@@ -38,8 +38,8 @@ final class VisionOCRService {
                 let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
                 let blocks: [OCRTextBlock] = observations.compactMap { obs in
                     guard let candidate = obs.topCandidates(1).first else { return nil }
-                    // Filter out low-confidence icon/symbol hallucinations
-                    guard candidate.confidence >= 0.4 else { return nil }
+                    // Note: Apple Vision often returns confidence ~0.3 for valid Chinese text,
+                    // so never threshold Chinese blocks above 0.1.
                     let text = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !text.isEmpty, containsMeaningfulCharacter(text) else { return nil }
                     return OCRTextBlock(

@@ -50,6 +50,7 @@ struct ScreenshotBillParser {
         "可用额度", "信用额度", "固定额度", "临时额度", "当前余额", "账户余额", "余额",
         "总资产", "总负债", "积分", "账单总额", "本月支出", "本月收入", "总支出", "总收入",
         "支出¥", "支出￥", "支出:", "支出：", "收入¥", "收入￥", "收入:", "收入：",
+        "不计入", "净收支", "结余", "收支明细",
         "应还金额", "最低还款", "剩余应还", "本期应还", "已出账单", "未出账单", "合计", "共支出"
     ]
 
@@ -94,6 +95,7 @@ struct ScreenshotBillParser {
         let fullText = blocks.map(\.text).joined(separator: "\n")
         let defaultCardId = matchCard(in: fullText, cards: activeCards)?.id ?? validFallbackCardId
 
+        // Reject rows that are clearly summary bars (e.g., two unrelated numbers on a header line like "3,830.00 -118.00")
         let rows = groupIntoVisualRows(blocks.filter { $0.midY <= 0.94 && $0.midY >= 0.05 })
         var drafts: [ParsedTransactionDraft] = []
         let refComps = calendar.dateComponents([.year, .month], from: referenceDate)
@@ -107,6 +109,13 @@ struct ScreenshotBillParser {
             // Track page-level YYYY-MM / YYYY年MM月 headers (e.g. "2026-12 信用卡(9578)")
             if let ym = extractYearMonth(from: rowText) {
                 currentYearMonth = ym
+            }
+
+            // Check if any left-side block in this row is a standalone day pill ("08日", "04日", "01日")
+            for blk in rows[index].blocks where blk.minX < 0.45 {
+                if let pillDate = extractDayOnlyDate(from: blk.text, yearMonthHint: currentYearMonth, calendar: calendar) {
+                    currentSectionDate = pillDate
+                }
             }
 
             let rowDate = extractDate(
@@ -126,6 +135,14 @@ struct ScreenshotBillParser {
 
             if isNoiseRow(rowText) {
                 continue
+            }
+
+            // If previous row is a summary header like "本月支出" / "不计入" right above a bare number row, skip
+            if index > 0 && abs(rows[index - 1].midY - rows[index].midY) <= 0.045 && isNoiseRow(rows[index - 1].combinedText) {
+                let leftClean = cleanMerchantText(from: rowText, amountToken: amountMatch?.rawToken ?? "")
+                if leftClean.isEmpty || isPureNumberToken(leftClean) {
+                    continue
+                }
             }
 
             guard let matched = amountMatch, matched.amount > 0 else { continue }
@@ -155,6 +172,10 @@ struct ScreenshotBillParser {
             let finalDate = applyTime(txTime, to: baseDate, calendar: calendar)
 
             var merchant = cleanMerchantText(from: rowText, amountToken: matched.rawToken)
+            if isPureNumberToken(merchant) {
+                // Likely a two-column summary header row (e.g. "3,830.00   118.00"), not a transaction
+                continue
+            }
             if merchant.isEmpty {
                 // Search up to 2 nearby rows above (within 0.08 vertical distance) for the true merchant title
                 let currentY = rows[index].midY
@@ -170,7 +191,7 @@ struct ScreenshotBillParser {
                         continue
                     }
                     let cleanedPrev = cleanMerchantText(from: rawPrev, amountToken: "")
-                    if !cleanedPrev.isEmpty {
+                    if !cleanedPrev.isEmpty && !isPureNumberToken(cleanedPrev) {
                         merchant = cleanedPrev
                         break
                     }
@@ -365,21 +386,44 @@ struct ScreenshotBillParser {
         }
 
         // Pattern 3: Day-only section header like "08日" or "8日" (uses page-level YYYY-MM header)
-        let dayOnlyPattern = #"^\s*(\d{1,2})\s*[日号]\s*$"#
-        if let regex = try? NSRegularExpression(pattern: dayOnlyPattern),
-           let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-           let dr = Range(match.range(at: 1), in: text),
-           let d = Int(text[dr]),
-           (1...31).contains(d) {
-            return CreditCardCycleEngine.clampedDate(
-                year: yearMonthHint.year,
-                month: yearMonthHint.month,
-                day: d,
-                calendar: calendar
-            )
+        if let dayOnly = extractDayOnlyDate(from: text, yearMonthHint: yearMonthHint, calendar: calendar) {
+            return dayOnly
         }
 
         return nil
+    }
+
+    private static func extractDayOnlyDate(
+        from text: String,
+        yearMonthHint: (year: Int, month: Int),
+        calendar: Calendar
+    ) -> Date? {
+        let dayOnlyPattern = #"^\s*(\d{1,2})\s*[日号]\s*$"#
+        guard let regex = try? NSRegularExpression(pattern: dayOnlyPattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let dr = Range(match.range(at: 1), in: text),
+              let d = Int(text[dr]),
+              (1...31).contains(d) else {
+            return nil
+        }
+        return CreditCardCycleEngine.clampedDate(
+            year: yearMonthHint.year,
+            month: yearMonthHint.month,
+            day: d,
+            calendar: calendar
+        )
+    }
+
+    private static func isPureNumberToken(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        let stripped = trimmed
+            .replacingOccurrences(of: ",", with: "")
+            .replacingOccurrences(of: "¥", with: "")
+            .replacingOccurrences(of: "￥", with: "")
+            .replacingOccurrences(of: "+", with: "")
+            .replacingOccurrences(of: "-", with: "")
+        return Decimal(string: stripped) != nil
     }
 
     private static func extractTime(from text: String) -> (hour: Int, minute: Int, second: Int)? {
@@ -422,6 +466,7 @@ struct ScreenshotBillParser {
         let stripPatterns = [
             #"20\d{2}\s*[-/年]\s*\d{1,2}\s*[-/月]\s*\d{1,2}日?"#,
             #"\d{1,2}\s*[-/月]\s*\d{1,2}日?"#,
+            #"(?<!\d)\d{1,2}\s*[日号](?!\d)"#,
             #"\d{1,2}:\d{2}(:\d{2})?"#,
             #"(?:信用卡|储蓄卡|借记卡|银行卡|尾号)\s*[\(（]?\d{4}[\)）]?"#,
             #"[>›»|•·©®™°★☆●○■□▲△◆◇]+"#
