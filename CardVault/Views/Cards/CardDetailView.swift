@@ -32,14 +32,14 @@ struct CardDetailView: View {
             .sorted { $0.date > $1.date }
     }
 
-    private var periodTotal: Decimal {
-        SpendingStatsEngine.cycleTotal(records: card.records, in: currentPeriodInterval)
+    private var periodTotals: (expense: Decimal, income: Decimal) {
+        SpendingStatsEngine.cycleTotals(records: card.records, in: currentPeriodInterval)
     }
 
     var body: some View {
         List {
             Section {
-                CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(periodTotal))
+                CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(periodTotals.expense))
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
                     .listRowBackground(Color.clear)
 
@@ -185,8 +185,11 @@ struct CardDetailView: View {
                     .pickerStyle(.segmented)
                 }
 
-                LabeledContent(useBillingCycle ? "本期账单累计" : "本月累计消费", value: CurrencyFormatter.rmb(periodTotal))
+                LabeledContent(useBillingCycle ? "本期支出" : "本月支出", value: "-\(CurrencyFormatter.rmb(periodTotals.expense))")
                     .font(.headline)
+                LabeledContent(useBillingCycle ? "本期收入 / 入账" : "本月收入 / 入账", value: "+\(CurrencyFormatter.rmb(periodTotals.income))")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.green)
 
                 if periodRecords.isEmpty {
                     Text("当前周期暂无消费记录")
@@ -207,10 +210,10 @@ struct CardDetailView: View {
                                             .padding(.horizontal, 5)
                                             .padding(.vertical, 1)
                                             .background(
-                                                (rec.transactionType == .refund ? Color.green : Color.blue).opacity(0.15),
+                                                (rec.transactionType == .repayment ? Color.blue : Color.green).opacity(0.15),
                                                 in: Capsule()
                                             )
-                                            .foregroundStyle(rec.transactionType == .refund ? .green : .blue)
+                                            .foregroundStyle(rec.transactionType == .repayment ? .blue : .green)
                                     }
                                 }
                                 Text("\(rec.date.formatted(date: .abbreviated, time: .omitted)) · \(rec.entrySource.displayName)")
@@ -220,7 +223,7 @@ struct CardDetailView: View {
                             Spacer()
                             Text(rec.transactionType.isPositive ? "+\(CurrencyFormatter.rmb(rec.amount))" : "-\(CurrencyFormatter.rmb(rec.amount))")
                                 .font(.subheadline.monospacedDigit().bold())
-                                .foregroundStyle(rec.transactionType == .refund ? .green : (rec.transactionType == .repayment ? .blue : .primary))
+                                .foregroundStyle(rec.transactionType == .repayment ? .blue : (rec.transactionType.isPositive ? .green : .primary))
                         }
                     }
                     .onDelete { offsets in

@@ -303,7 +303,7 @@ private struct DraftRowEditor: View {
     private var amountColor: Color {
         switch draft.transactionType {
         case .expense: return .primary
-        case .refund: return .green
+        case .income, .refund: return .green
         case .repayment: return .blue
         }
     }

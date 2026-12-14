@@ -103,6 +103,7 @@ enum EntrySource: String, Codable, CaseIterable {
 
 enum TransactionType: String, Codable, CaseIterable, Identifiable {
     case expense
+    case income
     case refund
     case repayment
 
@@ -111,6 +112,7 @@ enum TransactionType: String, Codable, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .expense: return "支出"
+        case .income: return "收入"
         case .refund: return "退款"
         case .repayment: return "还款"
         }
@@ -314,14 +316,15 @@ final class SpendingRecord {
         }
     }
 
+    var expenseAmount: Decimal {
+        transactionType == .expense ? amount : 0
+    }
+
+    var incomeAmount: Decimal {
+        transactionType.isPositive ? amount : 0
+    }
+
     var signedAmount: Decimal {
-        switch transactionType {
-        case .expense:
-            return amount
-        case .refund:
-            return -amount
-        case .repayment:
-            return 0
-        }
+        transactionType == .expense ? amount : -amount
     }
 }

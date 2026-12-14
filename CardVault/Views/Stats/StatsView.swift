@@ -9,6 +9,7 @@ struct StatsView: View {
     @State private var selectedYear: Int
     @State private var selectedMonth: Int
     @State private var groupByBank = false
+    @State private var chartShowsIncome = false
     @State private var showingOCRImport = false
     @State private var showingManualRecord = false
 
@@ -31,8 +32,30 @@ struct StatsView: View {
         SpendingStatsEngine.monthlyBankTotals(cardTotals: cardTotals)
     }
 
-    private var monthTotal: Decimal {
-        cardTotals.reduce(Decimal.zero) { $0 + $1.totalAmount }
+    private var monthExpenseTotal: Decimal {
+        cardTotals.reduce(Decimal.zero) { $0 + $1.expenseTotal }
+    }
+
+    private var monthIncomeTotal: Decimal {
+        cardTotals.reduce(Decimal.zero) { $0 + $1.incomeTotal }
+    }
+
+    private var sortedCardTotals: [CardSpendingSummary] {
+        cardTotals.sorted {
+            if chartShowsIncome {
+                return $0.incomeTotal > $1.incomeTotal
+            }
+            return $0.expenseTotal > $1.expenseTotal
+        }
+    }
+
+    private var sortedBankTotals: [BankSpendingSummary] {
+        bankTotals.sorted {
+            if chartShowsIncome {
+                return $0.incomeTotal > $1.incomeTotal
+            }
+            return $0.expenseTotal > $1.expenseTotal
+        }
     }
 
     private var trendPoints: [MonthlyTrendPoint] {
@@ -47,50 +70,81 @@ struct StatsView: View {
         NavigationStack {
             List {
                 Section {
-                    HStack {
-                        Button { shiftMonth(-1) } label: {
-                            Image(systemName: "chevron.left.circle.fill")
-                                .font(.title2)
+                    VStack(spacing: 12) {
+                        HStack {
+                            Button { shiftMonth(-1) } label: {
+                                Image(systemName: "chevron.left.circle.fill")
+                                    .font(.title2)
+                            }
+                            .buttonStyle(.plain)
+
+                            Spacer()
+
+                            Text("\(selectedYear)年\(selectedMonth)月")
+                                .font(.headline)
+
+                            Spacer()
+
+                            Button { shiftMonth(1) } label: {
+                                Image(systemName: "chevron.right.circle.fill")
+                                    .font(.title2)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
 
-                        Spacer()
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("本月总支出")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Text("-\(CurrencyFormatter.rmb(monthExpenseTotal))")
+                                    .font(.title3.bold().monospacedDigit())
+                                    .foregroundStyle(.primary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
 
-                        VStack(spacing: 4) {
-                            Text("\(selectedYear)年\(selectedMonth)月总消费")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Text(CurrencyFormatter.rmb(monthTotal))
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
-                                .monospacedDigit()
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("本月总收入 / 入账")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Text("+\(CurrencyFormatter.rmb(monthIncomeTotal))")
+                                    .font(.title3.bold().monospacedDigit())
+                                    .foregroundStyle(.green)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(Color.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
                         }
-
-                        Spacer()
-
-                        Button { shiftMonth(1) } label: {
-                            Image(systemName: "chevron.right.circle.fill")
-                                .font(.title2)
-                        }
-                        .buttonStyle(.plain)
                     }
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 6)
                 }
 
-                Section("近 6 个月消费趋势") {
+                Section {
+                    Picker("图表口径", selection: $chartShowsIncome) {
+                        Text("支出统计").tag(false)
+                        Text("收入 / 入账统计").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+
                     Chart(trendPoints) { point in
+                        let val = chartShowsIncome ? point.incomeTotal : point.expenseTotal
                         BarMark(
                             x: .value("月份", point.label),
-                            y: .value("金额", NSDecimalNumber(decimal: max(0, point.totalAmount)).doubleValue)
+                            y: .value("金额", NSDecimalNumber(decimal: max(0, val)).doubleValue)
                         )
                         .foregroundStyle(
                             point.year == selectedYear && point.month == selectedMonth
-                                ? Color.accentColor
-                                : Color.accentColor.opacity(0.35)
+                                ? (chartShowsIncome ? Color.green : Color.accentColor)
+                                : (chartShowsIncome ? Color.green : Color.accentColor).opacity(0.35)
                         )
                         .cornerRadius(6)
                     }
                     .frame(height: 160)
                     .padding(.vertical, 6)
+                } header: {
+                    Text(chartShowsIncome ? "近 6 个月收入趋势" : "近 6 个月支出趋势")
                 }
 
                 Section {
@@ -101,12 +155,12 @@ struct StatsView: View {
                     .pickerStyle(.segmented)
 
                     if cardTotals.isEmpty {
-                        Text("\(selectedYear)年\(selectedMonth)月暂无消费记录")
+                        Text("\(selectedYear)年\(selectedMonth)月暂无收支记录")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .padding(.vertical, 8)
                     } else if groupByBank {
-                        ForEach(bankTotals) { bank in
+                        ForEach(sortedBankTotals) { bank in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(bank.bankName).font(.headline)
@@ -115,23 +169,31 @@ struct StatsView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(CurrencyFormatter.rmb(bank.totalAmount))
-                                    .font(.headline.monospacedDigit())
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text("支 -\(CurrencyFormatter.rmb(bank.expenseTotal))")
+                                        .font(.subheadline.monospacedDigit().bold())
+                                    if bank.incomeTotal > 0 {
+                                        Text("收 +\(CurrencyFormatter.rmb(bank.incomeTotal))")
+                                            .font(.caption.monospacedDigit().bold())
+                                            .foregroundStyle(.green)
+                                    }
+                                }
                             }
                         }
                     } else {
-                        Chart(cardTotals.prefix(8)) { item in
+                        Chart(sortedCardTotals.prefix(8)) { item in
+                            let val = chartShowsIncome ? item.incomeTotal : item.expenseTotal
                             BarMark(
-                                x: .value("消费", NSDecimalNumber(decimal: max(0, item.totalAmount)).doubleValue),
+                                x: .value("金额", NSDecimalNumber(decimal: max(0, val)).doubleValue),
                                 y: .value("卡片", "\(item.card.displayTitle)(\(item.card.lastFourDigits))")
                             )
                             .foregroundStyle(BankPresets.preset(for: item.card.themePresetId).gradient)
                             .cornerRadius(5)
                         }
-                        .frame(height: CGFloat(max(120, min(cardTotals.count, 8) * 34)))
+                        .frame(height: CGFloat(max(120, min(sortedCardTotals.count, 8) * 34)))
                         .padding(.vertical, 4)
 
-                        ForEach(cardTotals) { item in
+                        ForEach(sortedCardTotals) { item in
                             NavigationLink {
                                 CardMonthlyDetailView(
                                     card: item.card,
@@ -159,14 +221,21 @@ struct StatsView: View {
                                             .foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    Text(CurrencyFormatter.rmb(item.totalAmount))
-                                        .font(.subheadline.monospacedDigit().bold())
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text("支 -\(CurrencyFormatter.rmb(item.expenseTotal))")
+                                            .font(.subheadline.monospacedDigit().bold())
+                                        if item.incomeTotal > 0 {
+                                            Text("收 +\(CurrencyFormatter.rmb(item.incomeTotal))")
+                                                .font(.caption.monospacedDigit().bold())
+                                                .foregroundStyle(.green)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 } header: {
-                    Text("月度消费明细")
+                    Text("月度收支明细")
                 }
             }
             .navigationTitle("月度统计")

@@ -58,7 +58,11 @@ struct ScreenshotBillParser {
     ]
 
     private static let refundKeywords: [String] = [
-        "退款", "退货", "返现", "冲正", "撤销", "退回", "退税", "转入"
+        "退款", "退货", "返现", "冲正", "撤销", "退回", "退税"
+    ]
+
+    private static let incomeKeywords: [String] = [
+        "工资", "代发", "转入", "收款", "利息", "分红", "红包", "报销", "收益", "奖金", "入账"
     ]
 
     private static let uiFillerTokens: [String] = [
@@ -139,8 +143,10 @@ struct ScreenshotBillParser {
             let txType: TransactionType
             if repaymentKeywords.contains(where: { combinedForType.contains($0) }) {
                 txType = .repayment
-            } else if matched.isPositiveSign || refundKeywords.contains(where: { combinedForType.contains($0) }) {
+            } else if refundKeywords.contains(where: { combinedForType.contains($0) }) {
                 txType = .refund
+            } else if incomeKeywords.contains(where: { combinedForType.contains($0) }) || matched.isPositiveSign {
+                txType = .income
             } else {
                 txType = .expense
             }
@@ -149,6 +155,7 @@ struct ScreenshotBillParser {
                 switch txType {
                 case .repayment: merchant = "信用卡还款"
                 case .refund: merchant = "退款记录"
+                case .income: merchant = "收入记录"
                 case .expense: merchant = "消费记录"
                 }
             }

@@ -15,19 +15,40 @@ struct CardMonthlyDetailView: View {
             .sorted { $0.date > $1.date }
     }
 
-    private var total: Decimal {
-        monthRecords.reduce(Decimal.zero) { $0 + $1.signedAmount }
+    private var expenseTotal: Decimal {
+        monthRecords.reduce(Decimal.zero) { $0 + $1.expenseAmount }
+    }
+
+    private var incomeTotal: Decimal {
+        monthRecords.reduce(Decimal.zero) { $0 + $1.incomeAmount }
     }
 
     var body: some View {
         List {
             Section {
-                CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(total))
+                CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(expenseTotal))
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                     .listRowBackground(Color.clear)
+
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("本月支出").font(.caption).foregroundStyle(.secondary)
+                        Text("-\(CurrencyFormatter.rmb(expenseTotal))")
+                            .font(.headline.monospacedDigit())
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("本月收入 / 入账").font(.caption).foregroundStyle(.secondary)
+                        Text("+\(CurrencyFormatter.rmb(incomeTotal))")
+                            .font(.headline.monospacedDigit())
+                            .foregroundStyle(.green)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
 
-            Section("\(year)年\(month)月消费明细（共 \(monthRecords.count) 笔）") {
+            Section("\(year)年\(month)月收支明细（共 \(monthRecords.count) 笔）") {
                 if monthRecords.isEmpty {
                     Text("本月暂无消费记录")
                         .foregroundStyle(.secondary)
@@ -46,10 +67,10 @@ struct CardMonthlyDetailView: View {
                                             .padding(.horizontal, 5)
                                             .padding(.vertical, 1)
                                             .background(
-                                                (rec.transactionType == .refund ? Color.green : Color.blue).opacity(0.15),
+                                                (rec.transactionType == .repayment ? Color.blue : Color.green).opacity(0.15),
                                                 in: Capsule()
                                             )
-                                            .foregroundStyle(rec.transactionType == .refund ? .green : .blue)
+                                            .foregroundStyle(rec.transactionType == .repayment ? .blue : .green)
                                     }
                                 }
                                 Text("\(rec.date.formatted(date: .abbreviated, time: .omitted)) · \(rec.category.displayName) · \(rec.entrySource.displayName)")
@@ -59,7 +80,7 @@ struct CardMonthlyDetailView: View {
                             Spacer()
                             Text(rec.transactionType.isPositive ? "+\(CurrencyFormatter.rmb(rec.amount))" : "-\(CurrencyFormatter.rmb(rec.amount))")
                                 .font(.subheadline.monospacedDigit().bold())
-                                .foregroundStyle(rec.transactionType == .refund ? .green : (rec.transactionType == .repayment ? .blue : .primary))
+                                .foregroundStyle(rec.transactionType == .repayment ? .blue : (rec.transactionType.isPositive ? .green : .primary))
                         }
                     }
                     .onDelete { offsets in

@@ -43,9 +43,11 @@ final class SpendingStatsEngineTests: XCTestCase {
 
         XCTAssertEqual(totals.count, 2)
         XCTAssertEqual(totals[0].card.id, activeCard.id)
-        XCTAssertEqual(totals[0].totalAmount, Decimal(string: "600.00")!)
+        XCTAssertEqual(totals[0].expenseTotal, Decimal(string: "620.50")!)
+        XCTAssertEqual(totals[0].incomeTotal, Decimal(string: "5020.50")!)
         XCTAssertEqual(totals[1].card.id, archivedCard.id)
-        XCTAssertEqual(totals[1].totalAmount, Decimal(string: "300.00")!)
+        XCTAssertEqual(totals[1].expenseTotal, Decimal(string: "300.00")!)
+        XCTAssertEqual(totals[1].incomeTotal, Decimal.zero)
     }
 
     @MainActor
