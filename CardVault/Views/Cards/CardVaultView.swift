@@ -17,6 +17,7 @@ struct CardVaultView: View {
     @Query private var allRecords: [SpendingRecord]
 
     @State private var filterScope: CardFilterScope = .all
+    @State private var selectedBankName: String? = nil
     @State private var searchText = ""
     @State private var isGridMode = false
     @State private var showingAddCard = false
@@ -38,17 +39,41 @@ struct CardVaultView: View {
         return Dictionary(uniqueKeysWithValues: totals.map { ($0.card.id, $0.totalAmount) })
     }
 
-    private var filteredCards: [BankCard] {
+    private var scopedCards: [BankCard] {
         allCards.filter { card in
             switch filterScope {
             case .all:
-                if card.isArchived { return false }
+                return !card.isArchived
             case .credit:
-                if card.isArchived || card.cardType != .credit { return false }
+                return !card.isArchived && card.cardType == .credit
             case .debit:
-                if card.isArchived || card.cardType != .debit { return false }
+                return !card.isArchived && card.cardType == .debit
             case .archived:
-                if !card.isArchived { return false }
+                return card.isArchived
+            }
+        }
+    }
+
+    private var availableBanks: [(name: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for card in scopedCards {
+            let name = card.bankName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !name.isEmpty {
+                counts[name, default: 0] += 1
+            }
+        }
+        return counts
+            .map { (name: $0.key, count: $0.value) }
+            .sorted {
+                if $0.count != $1.count { return $0.count > $1.count }
+                return $0.name < $1.name
+            }
+    }
+
+    private var filteredCards: [BankCard] {
+        scopedCards.filter { card in
+            if let selectedBankName, card.bankName != selectedBankName {
+                return false
             }
 
             let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -71,6 +96,30 @@ struct CardVaultView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
                 .padding(.vertical, 8)
+                .onChange(of: filterScope) { _, _ in
+                    if let selected = selectedBankName, !availableBanks.contains(where: { $0.name == selected }) {
+                        selectedBankName = nil
+                    }
+                }
+
+                if !availableBanks.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            bankFilterChip(title: "全部银行", count: scopedCards.count, isSelected: selectedBankName == nil) {
+                                withAnimation { selectedBankName = nil }
+                            }
+                            ForEach(availableBanks, id: \.name) { bank in
+                                bankFilterChip(title: bank.name, count: bank.count, isSelected: selectedBankName == bank.name) {
+                                    withAnimation {
+                                        selectedBankName = (selectedBankName == bank.name) ? nil : bank.name
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
+                    }
+                }
 
                 if filteredCards.isEmpty {
                     emptyStateView
@@ -142,6 +191,26 @@ struct CardVaultView: View {
                 ScreenshotImportView()
             }
         }
+    }
+
+    private func bankFilterChip(title: String, count: Int, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title)
+                Text("\(count)")
+                    .font(.caption2.monospacedDigit())
+                    .opacity(isSelected ? 0.9 : 0.65)
+            }
+            .font(.caption.weight(isSelected ? .semibold : .regular))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                isSelected ? Color.accentColor : Color.secondary.opacity(0.14),
+                in: Capsule()
+            )
+            .foregroundStyle(isSelected ? Color.white : Color.primary)
+        }
+        .buttonStyle(.plain)
     }
 
     private var emptyStateView: some View {
