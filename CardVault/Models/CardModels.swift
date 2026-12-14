@@ -1,0 +1,271 @@
+import Foundation
+import SwiftData
+
+enum CardType: String, Codable, CaseIterable, Identifiable {
+    case credit
+    case debit
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .credit: return "信用卡"
+        case .debit: return "储蓄卡"
+        }
+    }
+}
+
+enum CardNetwork: String, Codable, CaseIterable, Identifiable {
+    case unionPay
+    case visa
+    case mastercard
+    case amex
+    case jcb
+    case other
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .unionPay: return "银联"
+        case .visa: return "Visa"
+        case .mastercard: return "Mastercard"
+        case .amex: return "Amex"
+        case .jcb: return "JCB"
+        case .other: return "其他"
+        }
+    }
+
+    var shortBadge: String {
+        switch self {
+        case .unionPay: return "UnionPay"
+        case .visa: return "VISA"
+        case .mastercard: return "MC"
+        case .amex: return "AMEX"
+        case .jcb: return "JCB"
+        case .other: return "CARD"
+        }
+    }
+}
+
+enum SpendingCategory: String, Codable, CaseIterable, Identifiable {
+    case dining
+    case shopping
+    case transport
+    case daily
+    case entertainment
+    case utilities
+    case billSummary
+    case other
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .dining: return "餐饮"
+        case .shopping: return "购物"
+        case .transport: return "出行"
+        case .daily: return "日用"
+        case .entertainment: return "娱乐"
+        case .utilities: return "缴费"
+        case .billSummary: return "账单汇总"
+        case .other: return "其他"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .dining: return "fork.knife"
+        case .shopping: return "bag.fill"
+        case .transport: return "car.fill"
+        case .daily: return "cart.fill"
+        case .entertainment: return "gamecontroller.fill"
+        case .utilities: return "bolt.fill"
+        case .billSummary: return "doc.text.fill"
+        case .other: return "ellipsis.circle.fill"
+        }
+    }
+}
+
+enum EntrySource: String, Codable, CaseIterable {
+    case screenshotOCR
+    case manual
+    case monthlySummary
+
+    var displayName: String {
+        switch self {
+        case .screenshotOCR: return "截图识别"
+        case .manual: return "手动记录"
+        case .monthlySummary: return "月度汇总"
+        }
+    }
+}
+
+@Model
+final class BankCard {
+    @Attribute(.unique) var id: UUID
+    var bankName: String
+    var cardName: String
+    var cardTypeRaw: String
+    var networkRaw: String
+    var lastFourDigits: String
+    var expiryDisplay: String?
+    var openingBranch: String
+    var creditLimit: Decimal?
+    var temporaryLimit: Decimal?
+    var temporaryLimitExpiry: Date?
+    var billingDay: Int?
+    var dueDay: Int?
+    var dueDaysAfterBilling: Int?
+    var annualFeeAmount: Decimal?
+    var annualFeeTargetSwipes: Int?
+    var annualFeeCycleStartMonth: Int
+    var themePresetId: String
+    var customImageFilename: String?
+    var sortOrder: Int
+    var isArchived: Bool
+    var notes: String
+    var createdAt: Date
+
+    @Relationship(deleteRule: .cascade, inverse: \SpendingRecord.card)
+    var records: [SpendingRecord]
+
+    init(
+        id: UUID = UUID(),
+        bankName: String,
+        cardName: String,
+        cardType: CardType = .credit,
+        network: CardNetwork = .unionPay,
+        lastFourDigits: String,
+        expiryDisplay: String? = nil,
+        openingBranch: String = "",
+        creditLimit: Decimal? = nil,
+        temporaryLimit: Decimal? = nil,
+        temporaryLimitExpiry: Date? = nil,
+        billingDay: Int? = nil,
+        dueDay: Int? = nil,
+        dueDaysAfterBilling: Int? = nil,
+        annualFeeAmount: Decimal? = nil,
+        annualFeeTargetSwipes: Int? = nil,
+        annualFeeCycleStartMonth: Int = 1,
+        themePresetId: String = "cmb",
+        customImageFilename: String? = nil,
+        sortOrder: Int = 0,
+        isArchived: Bool = false,
+        notes: String = "",
+        createdAt: Date = Date(),
+        records: [SpendingRecord] = []
+    ) {
+        self.id = id
+        self.bankName = bankName
+        self.cardName = cardName
+        self.cardTypeRaw = cardType.rawValue
+        self.networkRaw = network.rawValue
+        self.lastFourDigits = lastFourDigits
+        self.expiryDisplay = expiryDisplay
+        self.openingBranch = openingBranch
+        self.creditLimit = creditLimit
+        self.temporaryLimit = temporaryLimit
+        self.temporaryLimitExpiry = temporaryLimitExpiry
+        self.billingDay = billingDay
+        self.dueDay = dueDay
+        self.dueDaysAfterBilling = dueDaysAfterBilling
+        self.annualFeeAmount = annualFeeAmount
+        self.annualFeeTargetSwipes = annualFeeTargetSwipes
+        self.annualFeeCycleStartMonth = min(max(annualFeeCycleStartMonth, 1), 12)
+        self.themePresetId = themePresetId
+        self.customImageFilename = customImageFilename
+        self.sortOrder = sortOrder
+        self.isArchived = isArchived
+        self.notes = notes
+        self.createdAt = createdAt
+        self.records = records
+    }
+
+    var cardType: CardType {
+        get { CardType(rawValue: cardTypeRaw) ?? .credit }
+        set { cardTypeRaw = newValue.rawValue }
+    }
+
+    var network: CardNetwork {
+        get { CardNetwork(rawValue: networkRaw) ?? .unionPay }
+        set { networkRaw = newValue.rawValue }
+    }
+
+    var displayTitle: String {
+        let trimmed = cardName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? bankName : "\(bankName) \(trimmed)"
+    }
+
+    var isTemporaryLimitActive: Bool {
+        guard let temp = temporaryLimit, temp > 0 else { return false }
+        guard let expiry = temporaryLimitExpiry else { return true }
+        return expiry >= Calendar.current.startOfDay(for: Date())
+    }
+
+    var effectiveCreditLimit: Decimal? {
+        if isTemporaryLimitActive, let temp = temporaryLimit {
+            return max(creditLimit ?? 0, temp)
+        }
+        return creditLimit
+    }
+}
+
+@Model
+final class SpendingRecord {
+    @Attribute(.unique) var id: UUID
+    var card: BankCard?
+    var amount: Decimal
+    var date: Date
+    var merchant: String
+    var categoryRaw: String
+    var entrySourceRaw: String
+    var swipeCount: Int
+    var isRefund: Bool
+    var notes: String
+    var createdAt: Date
+
+    init(
+        id: UUID = UUID(),
+        card: BankCard? = nil,
+        amount: Decimal,
+        date: Date = Date(),
+        merchant: String,
+        category: SpendingCategory = .other,
+        entrySource: EntrySource = .manual,
+        swipeCount: Int? = nil,
+        isRefund: Bool = false,
+        notes: String = "",
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.card = card
+        self.amount = amount
+        self.date = date
+        self.merchant = merchant
+        self.categoryRaw = category.rawValue
+        self.entrySourceRaw = entrySource.rawValue
+        if let swipeCount {
+            self.swipeCount = max(0, swipeCount)
+        } else {
+            self.swipeCount = isRefund ? 0 : 1
+        }
+        self.isRefund = isRefund
+        self.notes = notes
+        self.createdAt = createdAt
+    }
+
+    var category: SpendingCategory {
+        get { SpendingCategory(rawValue: categoryRaw) ?? .other }
+        set { categoryRaw = newValue.rawValue }
+    }
+
+    var entrySource: EntrySource {
+        get { EntrySource(rawValue: entrySourceRaw) ?? .manual }
+        set { entrySourceRaw = newValue.rawValue }
+    }
+
+    var signedAmount: Decimal {
+        isRefund ? -amount : amount
+    }
+}
