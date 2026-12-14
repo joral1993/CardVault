@@ -73,7 +73,7 @@ struct CardMonthlyDetailView: View {
                                             .foregroundStyle(rec.transactionType == .repayment ? .blue : .green)
                                     }
                                 }
-                                Text("\(rec.date.formatted(date: .abbreviated, time: .omitted)) · \(rec.category.displayName) · \(rec.entrySource.displayName)")
+                                Text("\(rec.date.formatted(date: .abbreviated, time: .shortened)) · \(rec.category.displayName) · \(rec.entrySource.displayName)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

@@ -216,7 +216,7 @@ struct CardDetailView: View {
                                             .foregroundStyle(rec.transactionType == .repayment ? .blue : .green)
                                     }
                                 }
-                                Text("\(rec.date.formatted(date: .abbreviated, time: .omitted)) · \(rec.entrySource.displayName)")
+                                Text("\(rec.date.formatted(date: .abbreviated, time: .shortened)) · \(rec.entrySource.displayName)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

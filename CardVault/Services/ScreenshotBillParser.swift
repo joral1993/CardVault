@@ -118,15 +118,22 @@ struct ScreenshotBillParser {
 
             guard let matched = amountMatch, matched.amount > 0 else { continue }
 
-            // Check next row for a date if this row doesn't have one (common in WeChat/bank bills)
+            // Check next row for a date/time if this row doesn't have one (common in WeChat/bank bills)
             var txDate = rowDate
-            if txDate == nil, index + 1 < rows.count {
+            var txTime = extractTime(from: rowText)
+            if index + 1 < rows.count {
                 let nextText = rows[index + 1].combinedText
                 if extractAmount(from: nextText) == nil {
-                    txDate = extractDate(from: nextText, referenceDate: referenceDate, calendar: calendar)
+                    if txDate == nil {
+                        txDate = extractDate(from: nextText, referenceDate: referenceDate, calendar: calendar)
+                    }
+                    if txTime == nil {
+                        txTime = extractTime(from: nextText)
+                    }
                 }
             }
-            let finalDate = txDate ?? currentSectionDate ?? referenceDate
+            let baseDate = txDate ?? currentSectionDate ?? referenceDate
+            let finalDate = applyTime(txTime, to: baseDate, calendar: calendar)
 
             var merchant = cleanMerchantText(from: rowText, amountToken: matched.rawToken)
             if merchant.isEmpty, index > 0 {
@@ -305,6 +312,38 @@ struct ScreenshotBillParser {
         }
 
         return nil
+    }
+
+    private static func extractTime(from text: String) -> (hour: Int, minute: Int, second: Int)? {
+        let pattern = #"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?!\d)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let hr = Range(match.range(at: 1), in: text),
+              let mr = Range(match.range(at: 2), in: text),
+              let hour = Int(text[hr]),
+              let minute = Int(text[mr]) else {
+            return nil
+        }
+        let second: Int
+        if let sr = Range(match.range(at: 3), in: text), let s = Int(text[sr]) {
+            second = s
+        } else {
+            second = 0
+        }
+        return (hour, minute, second)
+    }
+
+    private static func applyTime(
+        _ time: (hour: Int, minute: Int, second: Int)?,
+        to date: Date,
+        calendar: Calendar
+    ) -> Date {
+        guard let time else { return date }
+        var comps = calendar.dateComponents([.year, .month, .day], from: date)
+        comps.hour = time.hour
+        comps.minute = time.minute
+        comps.second = time.second
+        return calendar.date(from: comps) ?? date
     }
 
     private static func cleanMerchantText(from rowText: String, amountToken: String) -> String {

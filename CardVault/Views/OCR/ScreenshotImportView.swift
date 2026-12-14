@@ -270,9 +270,9 @@ private struct DraftRowEditor: View {
             .pickerStyle(.segmented)
 
             HStack {
-                DatePicker("", selection: $draft.date, displayedComponents: .date)
+                DatePicker("", selection: $draft.date, displayedComponents: [.date, .hourAndMinute])
                     .labelsHidden()
-                    .scaleEffect(0.9, anchor: .leading)
+                    .scaleEffect(0.88, anchor: .leading)
 
                 Spacer()
 

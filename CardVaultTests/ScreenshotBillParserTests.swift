@@ -70,6 +70,8 @@ final class ScreenshotBillParserTests: XCTestCase {
         XCTAssertEqual(drafts[1].transactionType, .expense)
         XCTAssertEqual(drafts[1].suggestedCardId, cmbActive.id)
         XCTAssertTrue(calendar.isDate(drafts[1].date, inSameDayAs: date(2026, 12, 10)))
+        XCTAssertEqual(calendar.component(.hour, from: drafts[1].date), 9)
+        XCTAssertEqual(calendar.component(.minute, from: drafts[1].date), 20)
 
         XCTAssertEqual(drafts[2].amount, Decimal(string: "129.00")!)
         XCTAssertEqual(drafts[2].transactionType, .refund)

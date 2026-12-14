@@ -60,7 +60,7 @@ struct ManualRecordSheet: View {
 
                     TextField(isMonthlySummary ? "摘要（如：12月账单汇总）" : "商户 / 摘要（如：星巴克）", text: $merchant)
 
-                    DatePicker("日期", selection: $date, displayedComponents: .date)
+                    DatePicker("日期与时间", selection: $date, displayedComponents: [.date, .hourAndMinute])
 
                     Picker("分类", selection: $category) {
                         ForEach(SpendingCategory.allCases) { cat in
