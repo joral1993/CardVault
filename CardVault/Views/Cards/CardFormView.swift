@@ -1,0 +1,361 @@
+import PhotosUI
+import SwiftData
+import SwiftUI
+
+struct CardFormView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+
+    let editingCard: BankCard?
+
+    @State private var bankName = ""
+    @State private var cardName = ""
+    @State private var cardType: CardType = .credit
+    @State private var network: CardNetwork = .unionPay
+    @State private var lastFourDigits = ""
+    @State private var expiryDisplay = ""
+    @State private var openingBranch = ""
+
+    @State private var creditLimitText = ""
+    @State private var temporaryLimitText = ""
+    @State private var hasTempLimitExpiry = false
+    @State private var temporaryLimitExpiry = Date()
+
+    @State private var hasBillingCycle = true
+    @State private var billingDay = 10
+    @State private var dueModeIsAfterBilling = false
+    @State private var dueDay = 28
+    @State private var dueDaysAfterBilling = 20
+
+    @State private var annualFeeAmountText = ""
+    @State private var annualFeeTargetSwipesText = ""
+    @State private var annualFeeCycleStartMonth = 1
+
+    @State private var themePresetId = "cmb"
+    @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var customImage: UIImage?
+    @State private var didModifyImage = false
+    @State private var notes = ""
+
+    // Keychain sensitive fields
+    @State private var fullCardNumber = ""
+    @State private var cvv = ""
+    @State private var pinOrSecretNote = ""
+
+    @State private var errorMessage: String?
+
+    init(card: BankCard?) {
+        self.editingCard = card
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    CardFaceView(
+                        bankName: bankName,
+                        cardName: cardName,
+                        cardType: cardType,
+                        network: network,
+                        lastFourDigits: lastFourDigits,
+                        expiryDisplay: expiryDisplay.isEmpty ? nil : expiryDisplay,
+                        themePresetId: themePresetId,
+                        customImage: customImage
+                    )
+                    .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                    .listRowBackground(Color.clear)
+                }
+
+                Section("卡面外观") {
+                    PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                        Label(customImage == nil ? "从相册选择自定义卡面" : "更换自定义卡面", systemImage: "photo.on.rectangle")
+                    }
+                    if customImage != nil {
+                        Button("恢复内置渐变卡面", role: .destructive) {
+                            customImage = nil
+                            didModifyImage = true
+                        }
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(BankPresets.all) { preset in
+                                Button {
+                                    themePresetId = preset.id
+                                    if bankName.isEmpty && !["obsidian", "champagne", "midnight"].contains(preset.id) {
+                                        bankName = preset.bankName
+                                    }
+                                } label: {
+                                    VStack(spacing: 4) {
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .fill(preset.gradient)
+                                            .frame(width: 48, height: 30)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 8)
+                                                    .stroke(themePresetId == preset.id ? Color.accentColor : .clear, lineWidth: 2.5)
+                                            )
+                                        Text(preset.shortName)
+                                            .font(.caption2)
+                                            .foregroundStyle(.primary)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+
+                Section("基础信息") {
+                    TextField("银行名称（如：招商银行）", text: $bankName)
+                        .onChange(of: bankName) { _, newValue in
+                            if editingCard == nil && customImage == nil {
+                                themePresetId = BankPresets.suggestPresetId(for: newValue)
+                            }
+                        }
+                    TextField("卡片昵称（如：经典白、工资卡）", text: $cardName)
+                    Picker("卡种", selection: $cardType) {
+                        ForEach(CardType.allCases) { type in
+                            Text(type.displayName).tag(type)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Picker("卡组织", selection: $network) {
+                        ForEach(CardNetwork.allCases) { net in
+                            Text(net.displayName).tag(net)
+                        }
+                    }
+
+                    TextField("卡号后 4 位", text: $lastFourDigits)
+                        .keyboardType(.numberPad)
+                    TextField("有效期（如 08/29，可选）", text: $expiryDisplay)
+                    TextField("开户行（可选，储蓄卡常用）", text: $openingBranch)
+                }
+
+                if cardType == .credit {
+                    Section("信用卡额度与账单日") {
+                        TextField("固定额度（元，可选）", text: $creditLimitText)
+                            .keyboardType(.decimalPad)
+                        TextField("临时额度（元，可选）", text: $temporaryLimitText)
+                            .keyboardType(.decimalPad)
+                        if !temporaryLimitText.isEmpty {
+                            Toggle("设置临时额度到期日", isOn: $hasTempLimitExpiry)
+                            if hasTempLimitExpiry {
+                                DatePicker("临额到期日", selection: $temporaryLimitExpiry, displayedComponents: .date)
+                            }
+                        }
+
+                        Toggle("启用账单日与还款日", isOn: $hasBillingCycle)
+                        if hasBillingCycle {
+                            Picker("每月账单日", selection: $billingDay) {
+                                ForEach(1...28, id: \.self) { day in
+                                    Text("每月 \(day) 日").tag(day)
+                                }
+                            }
+                            Picker("还款日规则", selection: $dueModeIsAfterBilling) {
+                                Text("固定每月几日").tag(false)
+                                Text("账单日后 N 天").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+
+                            if dueModeIsAfterBilling {
+                                Stepper("账单日后 \(dueDaysAfterBilling) 天还款", value: $dueDaysAfterBilling, in: 10...30)
+                            } else {
+                                Picker("每月还款日", selection: $dueDay) {
+                                    ForEach(1...28, id: \.self) { day in
+                                        Text("每月 \(day) 日").tag(day)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Section("年费与刷免进度（可选）") {
+                        TextField("年费金额（元）", text: $annualFeeAmountText)
+                            .keyboardType(.decimalPad)
+                        TextField("免年费需刷卡笔数（如 6）", text: $annualFeeTargetSwipesText)
+                            .keyboardType(.numberPad)
+                        Picker("年费统计起始月", selection: $annualFeeCycleStartMonth) {
+                            ForEach(1...12, id: \.self) { m in
+                                Text("\(m) 月").tag(m)
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    TextField("完整卡号（加密存入 Keychain）", text: $fullCardNumber)
+                        .keyboardType(.numberPad)
+                        .onChange(of: fullCardNumber) { _, newValue in
+                            let digits = newValue.filter(\.isNumber)
+                            if digits.count >= 4 {
+                                lastFourDigits = String(digits.suffix(4))
+                            }
+                        }
+                    TextField("CVV / 安全码（可选）", text: $cvv)
+                        .keyboardType(.numberPad)
+                    TextField("查询密码 / 取款密码备注（可选）", text: $pinOrSecretNote)
+                } header: {
+                    Text("敏感信息（Keychain 独立加密）")
+                } footer: {
+                    Text("以上三项不会明文写入数据库，仅在通过面容 ID 或锁屏密码验证后才可查看或复制。")
+                }
+
+                Section("备注") {
+                    TextField("权益、羊毛活动、绑定场景等备注", text: $notes, axis: .vertical)
+                        .lineLimit(3...6)
+                }
+            }
+            .navigationTitle(editingCard == nil ? "添加卡片" : "编辑卡片")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") { saveCard() }
+                        .disabled(bankName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .onAppear { populateIfEditing() }
+            .onChange(of: selectedPhotoItem) { _, newItem in
+                Task {
+                    guard let newItem,
+                          let data = try? await newItem.loadTransferable(type: Data.self),
+                          let img = UIImage(data: data) else { return }
+                    customImage = img
+                    didModifyImage = true
+                }
+            }
+            .alert("保存失败", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+    }
+
+    private func populateIfEditing() {
+        guard let card = editingCard else { return }
+        bankName = card.bankName
+        cardName = card.cardName
+        cardType = card.cardType
+        network = card.network
+        lastFourDigits = card.lastFourDigits
+        expiryDisplay = card.expiryDisplay ?? ""
+        openingBranch = card.openingBranch
+        creditLimitText = card.creditLimit.map { "\($0)" } ?? ""
+        temporaryLimitText = card.temporaryLimit.map { "\($0)" } ?? ""
+        if let exp = card.temporaryLimitExpiry {
+            hasTempLimitExpiry = true
+            temporaryLimitExpiry = exp
+        }
+        if let bDay = card.billingDay {
+            hasBillingCycle = true
+            billingDay = bDay
+            if let after = card.dueDaysAfterBilling, after > 0 {
+                dueModeIsAfterBilling = true
+                dueDaysAfterBilling = after
+            } else if let dDay = card.dueDay {
+                dueModeIsAfterBilling = false
+                dueDay = dDay
+            }
+        } else {
+            hasBillingCycle = false
+        }
+        annualFeeAmountText = card.annualFeeAmount.map { "\($0)" } ?? ""
+        annualFeeTargetSwipesText = card.annualFeeTargetSwipes.map { "\($0)" } ?? ""
+        annualFeeCycleStartMonth = card.annualFeeCycleStartMonth
+        themePresetId = card.themePresetId
+        customImage = CardFaceStorage.shared.loadImage(filename: card.customImageFilename)
+        notes = card.notes
+
+        if let secret = KeychainSecretStore.shared.load(for: card.id) {
+            fullCardNumber = secret.fullCardNumber ?? ""
+            cvv = secret.cvv ?? ""
+            pinOrSecretNote = secret.pinOrSecretNote ?? ""
+        }
+    }
+
+    private func saveCard() {
+        let trimmedBank = bankName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedBank.isEmpty else { return }
+
+        let cleanedLastFour = String(lastFourDigits.filter(\.isNumber).suffix(4))
+        let card = editingCard ?? BankCard(bankName: trimmedBank, cardName: cardName, lastFourDigits: cleanedLastFour)
+
+        card.bankName = trimmedBank
+        card.cardName = cardName.trimmingCharacters(in: .whitespacesAndNewlines)
+        card.cardType = cardType
+        card.network = network
+        card.lastFourDigits = cleanedLastFour
+        card.expiryDisplay = expiryDisplay.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : expiryDisplay.trimmingCharacters(in: .whitespacesAndNewlines)
+        card.openingBranch = openingBranch.trimmingCharacters(in: .whitespacesAndNewlines)
+        card.themePresetId = themePresetId
+        card.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if cardType == .credit {
+            card.creditLimit = Decimal(string: creditLimitText.trimmingCharacters(in: .whitespacesAndNewlines))
+            card.temporaryLimit = Decimal(string: temporaryLimitText.trimmingCharacters(in: .whitespacesAndNewlines))
+            card.temporaryLimitExpiry = (card.temporaryLimit != nil && hasTempLimitExpiry) ? temporaryLimitExpiry : nil
+            if hasBillingCycle {
+                card.billingDay = billingDay
+                if dueModeIsAfterBilling {
+                    card.dueDaysAfterBilling = dueDaysAfterBilling
+                    card.dueDay = nil
+                } else {
+                    card.dueDay = dueDay
+                    card.dueDaysAfterBilling = nil
+                }
+            } else {
+                card.billingDay = nil
+                card.dueDay = nil
+                card.dueDaysAfterBilling = nil
+            }
+            card.annualFeeAmount = Decimal(string: annualFeeAmountText.trimmingCharacters(in: .whitespacesAndNewlines))
+            card.annualFeeTargetSwipes = Int(annualFeeTargetSwipesText.trimmingCharacters(in: .whitespacesAndNewlines))
+            card.annualFeeCycleStartMonth = annualFeeCycleStartMonth
+        } else {
+            card.creditLimit = nil
+            card.temporaryLimit = nil
+            card.temporaryLimitExpiry = nil
+            card.billingDay = nil
+            card.dueDay = nil
+            card.dueDaysAfterBilling = nil
+            card.annualFeeAmount = nil
+            card.annualFeeTargetSwipes = nil
+        }
+
+        if didModifyImage {
+            if let customImage {
+                do {
+                    card.customImageFilename = try CardFaceStorage.shared.saveCroppedImage(customImage, for: card.id)
+                } catch {
+                    errorMessage = "保存自定义卡面失败：\(error.localizedDescription)"
+                    return
+                }
+            } else {
+                CardFaceStorage.shared.deleteImage(filename: card.customImageFilename)
+                card.customImageFilename = nil
+            }
+        }
+
+        if editingCard == nil {
+            modelContext.insert(card)
+        }
+
+        do {
+            try modelContext.save()
+            let secret = CardSecretPayload(
+                fullCardNumber: fullCardNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : fullCardNumber.trimmingCharacters(in: .whitespacesAndNewlines),
+                cvv: cvv.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : cvv.trimmingCharacters(in: .whitespacesAndNewlines),
+                pinOrSecretNote: pinOrSecretNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : pinOrSecretNote.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+            try KeychainSecretStore.shared.save(secret, for: card.id)
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
