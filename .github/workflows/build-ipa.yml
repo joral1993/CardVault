@@ -1,0 +1,82 @@
+name: Build Unsigned iOS IPA
+
+on:
+  push:
+    branches: [ main, master, "feat/**" ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Select available iPhone Simulator
+        id: sim
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in sorted(data["devices"].items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"])
+                      sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "id=$SIM_ID" >> "$GITHUB_OUTPUT"
+          echo "Selected Simulator UDID: $SIM_ID"
+
+      - name: Run Unit Tests (iOS Simulator)
+        run: |
+          xcodebuild test \
+            -project CardVault.xcodeproj \
+            -scheme CardVault \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.id }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build Unsigned Release App (iphoneos)
+        run: |
+          xcodebuild build \
+            -project CardVault.xcodeproj \
+            -scheme CardVault \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package Unsigned CardVault.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/CardVault.app Payload/
+          zip -qry CardVault.ipa Payload
+          ls -lh CardVault.ipa
+
+      - name: Upload CardVault.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CardVault-unsigned-ipa
+          path: CardVault.ipa
+          retention-days: 30
+
+      - name: Publish GitHub Release (on v* tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: CardVault.ipa

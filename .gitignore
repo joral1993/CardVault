@@ -1,0 +1,18 @@
+# Xcode & Swift
+.build/
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+build/
+Payload/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# macOS & Windows
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Superpowers scratch
+.superpowers/
