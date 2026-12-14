@@ -9,6 +9,7 @@ struct ManualRecordSheet: View {
     private var allCards: [BankCard]
 
     let preselectedCard: BankCard?
+    let editingRecord: SpendingRecord?
 
     @State private var isMonthlySummary = false
     @State private var selectedCardId: UUID?
@@ -20,8 +21,9 @@ struct ManualRecordSheet: View {
     @State private var summarySwipeCount = 1
     @State private var notes = ""
 
-    init(preselectedCard: BankCard? = nil) {
+    init(preselectedCard: BankCard? = nil, editingRecord: SpendingRecord? = nil) {
         self.preselectedCard = preselectedCard
+        self.editingRecord = editingRecord
     }
 
     private var activeCards: [BankCard] {
@@ -50,7 +52,7 @@ struct ManualRecordSheet: View {
 
                 Section("消费信息") {
                     Picker("归属卡片", selection: $selectedCardId) {
-                        ForEach(activeCards) { card in
+                        ForEach(selectableCards) { card in
                             Text("\(card.displayTitle) (\(card.lastFourDigits))").tag(Optional(card.id))
                         }
                     }
@@ -84,7 +86,7 @@ struct ManualRecordSheet: View {
                     TextField("可选备注", text: $notes)
                 }
             }
-            .navigationTitle(isMonthlySummary ? "补录月度汇总" : "手动记一笔")
+            .navigationTitle(editingRecord != nil ? "编辑收支记录" : (isMonthlySummary ? "补录月度汇总" : "手动记一笔"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -96,13 +98,30 @@ struct ManualRecordSheet: View {
                 }
             }
             .onAppear {
-                if let pre = preselectedCard, !pre.isArchived {
+                if let rec = editingRecord {
+                    isMonthlySummary = (rec.entrySource == .monthlySummary)
+                    selectedCardId = rec.card?.id ?? activeCards.first?.id
+                    amountText = "\(rec.amount)"
+                    merchant = rec.merchant
+                    date = rec.date
+                    category = rec.category
+                    transactionType = rec.transactionType
+                    summarySwipeCount = rec.swipeCount
+                    notes = rec.notes
+                } else if let pre = preselectedCard, !pre.isArchived {
                     selectedCardId = pre.id
                 } else {
                     selectedCardId = activeCards.first?.id
                 }
             }
         }
+    }
+
+    private var selectableCards: [BankCard] {
+        if let recCard = editingRecord?.card, recCard.isArchived {
+            return [recCard] + activeCards
+        }
+        return activeCards
     }
 
     private var parsedAmount: Decimal? {
@@ -115,23 +134,35 @@ struct ManualRecordSheet: View {
     private func saveRecord() {
         guard let amount = parsedAmount,
               let cardId = selectedCardId,
-              let card = activeCards.first(where: { $0.id == cardId }) else { return }
+              let card = selectableCards.first(where: { $0.id == cardId }) else { return }
 
         let finalMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedType: TransactionType = isMonthlySummary ? .expense : transactionType
-        let record = SpendingRecord(
-            card: card,
-            amount: amount,
-            date: date,
-            merchant: finalMerchant.isEmpty ? (isMonthlySummary ? "月度账单汇总" : "消费记录") : finalMerchant,
-            category: category,
-            entrySource: isMonthlySummary ? .monthlySummary : .manual,
-            transactionType: resolvedType,
-            swipeCount: isMonthlySummary ? summarySwipeCount : (resolvedType == .expense ? 1 : 0),
-            isRefund: resolvedType == .refund,
-            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        )
-        modelContext.insert(record)
+
+        if let rec = editingRecord {
+            rec.card = card
+            rec.amount = amount
+            rec.date = date
+            rec.merchant = finalMerchant.isEmpty ? "消费记录" : finalMerchant
+            rec.category = category
+            rec.transactionType = resolvedType
+            rec.swipeCount = isMonthlySummary ? summarySwipeCount : (resolvedType == .expense ? 1 : 0)
+            rec.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            let record = SpendingRecord(
+                card: card,
+                amount: amount,
+                date: date,
+                merchant: finalMerchant.isEmpty ? (isMonthlySummary ? "月度账单汇总" : "消费记录") : finalMerchant,
+                category: category,
+                entrySource: isMonthlySummary ? .monthlySummary : .manual,
+                transactionType: resolvedType,
+                swipeCount: isMonthlySummary ? summarySwipeCount : (resolvedType == .expense ? 1 : 0),
+                isRefund: resolvedType == .refund,
+                notes: notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+            modelContext.insert(record)
+        }
         try? modelContext.save()
         dismiss()
     }

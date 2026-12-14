@@ -155,12 +155,25 @@ struct ScreenshotBillParser {
             let finalDate = applyTime(txTime, to: baseDate, calendar: calendar)
 
             var merchant = cleanMerchantText(from: rowText, amountToken: matched.rawToken)
-            if merchant.isEmpty, index > 0 {
-                let prevText = cleanMerchantText(from: rows[index - 1].combinedText, amountToken: "")
-                if extractAmount(from: rows[index - 1].combinedText) == nil
-                    && !isNoiseRow(rows[index - 1].combinedText)
-                    && extractDate(from: rows[index - 1].combinedText, yearMonthHint: currentYearMonth, referenceDate: referenceDate, calendar: calendar) == nil {
-                    merchant = prevText
+            if merchant.isEmpty {
+                // Search up to 2 nearby rows above (within 0.08 vertical distance) for the true merchant title
+                let currentY = rows[index].midY
+                for back in 1...2 {
+                    let prevIdx = index - back
+                    guard prevIdx >= 0 else { break }
+                    let prevRow = rows[prevIdx]
+                    if abs(prevRow.midY - currentY) > 0.08 { break }
+                    let rawPrev = prevRow.combinedText
+                    if extractAmount(from: rawPrev) != nil { break }
+                    if isNoiseRow(rawPrev) { continue }
+                    if extractDate(from: rawPrev, yearMonthHint: currentYearMonth, referenceDate: referenceDate, calendar: calendar) != nil {
+                        continue
+                    }
+                    let cleanedPrev = cleanMerchantText(from: rawPrev, amountToken: "")
+                    if !cleanedPrev.isEmpty {
+                        merchant = cleanedPrev
+                        break
+                    }
                 }
             }
 
@@ -410,6 +423,7 @@ struct ScreenshotBillParser {
             #"20\d{2}\s*[-/年]\s*\d{1,2}\s*[-/月]\s*\d{1,2}日?"#,
             #"\d{1,2}\s*[-/月]\s*\d{1,2}日?"#,
             #"\d{1,2}:\d{2}(:\d{2})?"#,
+            #"(?:信用卡|储蓄卡|借记卡|银行卡|尾号)\s*[\(（]?\d{4}[\)）]?"#,
             #"[>›»|•·©®™°★☆●○■□▲△◆◇]+"#
         ]
         for p in stripPatterns {

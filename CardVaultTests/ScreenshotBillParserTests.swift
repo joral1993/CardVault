@@ -164,11 +164,12 @@ final class ScreenshotBillParserTests: XCTestCase {
             OCRTextBlock(text: "晨光文具", minX: 0.10, midY: 0.56),
             OCRTextBlock(text: "－ ¥ 666.00 >", minX: 0.72, midY: 0.56),
             OCRTextBlock(text: "信用卡9578 10:41", minX: 0.10, midY: 0.52),
-            OCRTextBlock(text: "04日", minX: 0.05, midY: 0.44),
-            OCRTextBlock(text: "付", minX: 0.04, midY: 0.38),
-            OCRTextBlock(text: "一个达不刘", minX: 0.10, midY: 0.38),
-            OCRTextBlock(text: "－ ¥ 666.00 >", minX: 0.72, midY: 0.38),
-            OCRTextBlock(text: "信用卡9578 16:13", minX: 0.10, midY: 0.34)
+            // Case where amount is vertically centered between merchant row (above) and card-tail row (below)
+            OCRTextBlock(text: "04日", minX: 0.05, midY: 0.46),
+            OCRTextBlock(text: "付", minX: 0.04, midY: 0.41),
+            OCRTextBlock(text: "一个达不刘", minX: 0.10, midY: 0.41),
+            OCRTextBlock(text: "－ ¥ 666.00 >", minX: 0.72, midY: 0.385),
+            OCRTextBlock(text: "信用卡9578 16:13", minX: 0.10, midY: 0.37)
         ]
 
         let drafts = ScreenshotBillParser.parse(

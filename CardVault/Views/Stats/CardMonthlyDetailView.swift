@@ -8,6 +8,8 @@ struct CardMonthlyDetailView: View {
     let year: Int
     let month: Int
 
+    @State private var editingRecord: SpendingRecord?
+
     private var monthRecords: [SpendingRecord] {
         let interval = SpendingStatsEngine.monthInterval(year: year, month: month)
         return card.records
@@ -54,34 +56,40 @@ struct CardMonthlyDetailView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(monthRecords) { rec in
-                        HStack {
-                            Image(systemName: rec.category.systemImage)
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 24)
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(rec.merchant).font(.subheadline)
-                                    if rec.transactionType != .expense {
-                                        Text(rec.transactionType.displayName)
-                                            .font(.caption2)
-                                            .padding(.horizontal, 5)
-                                            .padding(.vertical, 1)
-                                            .background(
-                                                (rec.transactionType == .repayment ? Color.blue : Color.green).opacity(0.15),
-                                                in: Capsule()
-                                            )
-                                            .foregroundStyle(rec.transactionType == .repayment ? .blue : .green)
+                        Button {
+                            editingRecord = rec
+                        } label: {
+                            HStack {
+                                Image(systemName: rec.category.systemImage)
+                                    .foregroundStyle(Color.accentColor)
+                                    .frame(width: 24)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(rec.merchant).font(.subheadline)
+                                        if rec.transactionType != .expense {
+                                            Text(rec.transactionType.displayName)
+                                                .font(.caption2)
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 1)
+                                                .background(
+                                                    (rec.transactionType == .repayment ? Color.blue : Color.green).opacity(0.15),
+                                                    in: Capsule()
+                                                )
+                                                .foregroundStyle(rec.transactionType == .repayment ? .blue : .green)
+                                        }
                                     }
+                                    Text("\(rec.date.formatted(date: .abbreviated, time: .shortened)) · \(rec.category.displayName) · \(rec.entrySource.displayName)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
-                                Text("\(rec.date.formatted(date: .abbreviated, time: .shortened)) · \(rec.category.displayName) · \(rec.entrySource.displayName)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text(rec.transactionType.isPositive ? "+\(CurrencyFormatter.rmb(rec.amount))" : "-\(CurrencyFormatter.rmb(rec.amount))")
+                                    .font(.subheadline.monospacedDigit().bold())
+                                    .foregroundStyle(rec.transactionType == .repayment ? .blue : (rec.transactionType.isPositive ? .green : .primary))
                             }
-                            Spacer()
-                            Text(rec.transactionType.isPositive ? "+\(CurrencyFormatter.rmb(rec.amount))" : "-\(CurrencyFormatter.rmb(rec.amount))")
-                                .font(.subheadline.monospacedDigit().bold())
-                                .foregroundStyle(rec.transactionType == .repayment ? .blue : (rec.transactionType.isPositive ? .green : .primary))
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
                     .onDelete { offsets in
                         for idx in offsets {
@@ -94,5 +102,8 @@ struct CardMonthlyDetailView: View {
         }
         .navigationTitle("\(card.displayTitle) · \(month)月")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editingRecord) { rec in
+            ManualRecordSheet(editingRecord: rec)
+        }
     }
 }
