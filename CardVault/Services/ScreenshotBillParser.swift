@@ -191,6 +191,7 @@ struct ScreenshotBillParser {
                 cardId: rowCardId,
                 date: finalDate,
                 amount: matched.amount,
+                merchant: merchant,
                 transactionType: txType,
                 existingRecords: existingRecords,
                 priorDrafts: existingDrafts + drafts,
@@ -206,7 +207,7 @@ struct ScreenshotBillParser {
                     transactionType: txType,
                     suggestedCardId: rowCardId,
                     isPossibleDuplicate: isDuplicate,
-                    isSelected: !isDuplicate
+                    isSelected: true
                 )
             )
         }
@@ -461,27 +462,39 @@ struct ScreenshotBillParser {
         cardId: UUID?,
         date: Date,
         amount: Decimal,
+        merchant: String,
         transactionType: TransactionType,
         existingRecords: [SpendingRecord],
         priorDrafts: [ParsedTransactionDraft],
         calendar: Calendar
     ) -> Bool {
         let targetCents = SpendingRecord.decimalToCents(amount)
+        let normalizedMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        func isSameTimestamp(_ a: Date, _ b: Date) -> Bool {
+            guard calendar.isDate(a, inSameDayAs: b) else { return false }
+            let ca = calendar.dateComponents([.hour, .minute], from: a)
+            let cb = calendar.dateComponents([.hour, .minute], from: b)
+            return ca.hour == cb.hour && ca.minute == cb.minute
+        }
+
         let matchesExisting = existingRecords.contains { rec in
             let sameAmount = rec.amountCents == targetCents
             let sameType = rec.transactionType == transactionType
-            let sameDay = calendar.isDate(rec.date, inSameDayAs: date)
+            let sameTime = isSameTimestamp(rec.date, date)
+            let sameMerchant = rec.merchant.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedMerchant
             let sameCard = (cardId == nil) ? (rec.card == nil) : (rec.card?.id == cardId)
-            return sameAmount && sameType && sameDay && sameCard
+            return sameAmount && sameType && sameTime && sameMerchant && sameCard
         }
         if matchesExisting { return true }
 
         return priorDrafts.contains { draft in
             let sameAmount = SpendingRecord.decimalToCents(draft.amount) == targetCents
             let sameType = draft.transactionType == transactionType
-            let sameDay = calendar.isDate(draft.date, inSameDayAs: date)
+            let sameTime = isSameTimestamp(draft.date, date)
+            let sameMerchant = draft.merchant.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedMerchant
             let sameCard = draft.suggestedCardId == cardId
-            return sameAmount && sameType && sameDay && sameCard
+            return sameAmount && sameType && sameTime && sameMerchant && sameCard
         }
     }
 }

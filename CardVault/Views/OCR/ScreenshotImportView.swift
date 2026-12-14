@@ -257,7 +257,7 @@ private struct DraftRowEditor: View {
             }
 
             if draft.isPossibleDuplicate {
-                Label("检测到同卡同日同金额记录，可能重复（已默认取消勾选）", systemImage: "exclamationmark.triangle.fill")
+                Label("检测到同卡同时间同商户同金额记录，请确认是否重复", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption2)
                     .foregroundStyle(.orange)
             }

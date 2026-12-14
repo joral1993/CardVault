@@ -112,7 +112,7 @@ final class ScreenshotBillParserTests: XCTestCase {
 
         XCTAssertEqual(drafts.count, 1)
         XCTAssertTrue(drafts[0].isPossibleDuplicate)
-        XCTAssertFalse(drafts[0].isSelected)
+        XCTAssertTrue(drafts[0].isSelected)
     }
 
     @MainActor
