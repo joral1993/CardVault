@@ -91,7 +91,11 @@ struct ManualRecordSheet: View {
                 }
             }
             .onAppear {
-                selectedCardId = preselectedCard?.id ?? activeCards.first?.id
+                if let pre = preselectedCard, !pre.isArchived {
+                    selectedCardId = pre.id
+                } else {
+                    selectedCardId = activeCards.first?.id
+                }
             }
         }
     }

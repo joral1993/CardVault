@@ -1,6 +1,7 @@
 import PhotosUI
 import SwiftData
 import SwiftUI
+import UIKit
 
 struct CardFormView: View {
     @Environment(\.dismiss) private var dismiss
@@ -41,6 +42,7 @@ struct CardFormView: View {
     @State private var fullCardNumber = ""
     @State private var cvv = ""
     @State private var pinOrSecretNote = ""
+    @State private var secretsUnlocked = true
 
     @State private var errorMessage: String?
 
@@ -185,21 +187,39 @@ struct CardFormView: View {
                 }
 
                 Section {
-                    TextField("完整卡号（加密存入 Keychain）", text: $fullCardNumber)
-                        .keyboardType(.numberPad)
-                        .onChange(of: fullCardNumber) { _, newValue in
-                            let digits = newValue.filter(\.isNumber)
-                            if digits.count >= 4 {
-                                lastFourDigits = String(digits.suffix(4))
+                    if secretsUnlocked {
+                        TextField("完整卡号（加密存入 Keychain）", text: $fullCardNumber)
+                            .keyboardType(.numberPad)
+                            .onChange(of: fullCardNumber) { _, newValue in
+                                let digits = newValue.filter(\.isNumber)
+                                if digits.count >= 4 {
+                                    lastFourDigits = String(digits.suffix(4))
+                                }
                             }
+                        TextField("CVV / 安全码（可选）", text: $cvv)
+                            .keyboardType(.numberPad)
+                        TextField("查询密码 / 取款密码备注（可选）", text: $pinOrSecretNote)
+                    } else {
+                        Button {
+                            Task {
+                                let ok = await BiometricAuthService.shared.authenticate(reason: "验证身份以查看或编辑完整卡号、CVV 与密码")
+                                if ok, let card = editingCard {
+                                    if let secret = KeychainSecretStore.shared.load(for: card.id) {
+                                        fullCardNumber = secret.fullCardNumber ?? ""
+                                        cvv = secret.cvv ?? ""
+                                        pinOrSecretNote = secret.pinOrSecretNote ?? ""
+                                    }
+                                    secretsUnlocked = true
+                                }
+                            }
+                        } label: {
+                            Label("验证面容 ID 以编辑完整卡号 / CVV / 密码", systemImage: "faceid")
                         }
-                    TextField("CVV / 安全码（可选）", text: $cvv)
-                        .keyboardType(.numberPad)
-                    TextField("查询密码 / 取款密码备注（可选）", text: $pinOrSecretNote)
+                    }
                 } header: {
                     Text("敏感信息（Keychain 独立加密）")
                 } footer: {
-                    Text("以上三项不会明文写入数据库，仅在通过面容 ID 或锁屏密码验证后才可查看或复制。")
+                    Text("以上三项不会明文写入数据库，仅在通过面容 ID 或锁屏密码验证后才可查看或修改。")
                 }
 
                 Section("备注") {
@@ -270,12 +290,7 @@ struct CardFormView: View {
         themePresetId = card.themePresetId
         customImage = CardFaceStorage.shared.loadImage(filename: card.customImageFilename)
         notes = card.notes
-
-        if let secret = KeychainSecretStore.shared.load(for: card.id) {
-            fullCardNumber = secret.fullCardNumber ?? ""
-            cvv = secret.cvv ?? ""
-            pinOrSecretNote = secret.pinOrSecretNote ?? ""
-        }
+        secretsUnlocked = false
     }
 
     private func saveCard() {
@@ -347,12 +362,16 @@ struct CardFormView: View {
 
         do {
             try modelContext.save()
-            let secret = CardSecretPayload(
-                fullCardNumber: fullCardNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : fullCardNumber.trimmingCharacters(in: .whitespacesAndNewlines),
-                cvv: cvv.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : cvv.trimmingCharacters(in: .whitespacesAndNewlines),
-                pinOrSecretNote: pinOrSecretNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : pinOrSecretNote.trimmingCharacters(in: .whitespacesAndNewlines)
-            )
-            try KeychainSecretStore.shared.save(secret, for: card.id)
+            if secretsUnlocked {
+                let secret = CardSecretPayload(
+                    fullCardNumber: fullCardNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : fullCardNumber.trimmingCharacters(in: .whitespacesAndNewlines),
+                    cvv: cvv.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : cvv.trimmingCharacters(in: .whitespacesAndNewlines),
+                    pinOrSecretNote: pinOrSecretNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : pinOrSecretNote.trimmingCharacters(in: .whitespacesAndNewlines)
+                )
+                try KeychainSecretStore.shared.save(secret, for: card.id)
+            }
+            let latestCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? []
+            Task { await RepaymentNotificationService.rescheduleFromDefaults(cards: latestCards) }
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

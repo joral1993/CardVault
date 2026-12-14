@@ -47,7 +47,9 @@ jobs:
             -project CardVault.xcodeproj \
             -scheme CardVault \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.id }}" \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="-"
 
       - name: Build Unsigned Release App (iphoneos)
         run: |

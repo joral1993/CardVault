@@ -1,6 +1,7 @@
 import PhotosUI
 import SwiftData
 import SwiftUI
+import UIKit
 
 struct ScreenshotImportView: View {
     @Environment(\.dismiss) private var dismiss
@@ -50,7 +51,7 @@ struct ScreenshotImportView: View {
                                 HStack {
                                     Image(systemName: "photo.stack.fill")
                                         .font(.title2)
-                                        .foregroundStyle(.accent)
+                                        .foregroundStyle(Color.accentColor)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(drafts.isEmpty ? "从相册选择账单 / 支付截图" : "重新选择截图（最多 5 张）")
                                             .font(.headline)
@@ -142,8 +143,8 @@ struct ScreenshotImportView: View {
                 }
             }
             .onAppear {
-                if globalCardId == nil {
-                    globalCardId = defaultCard?.id
+                if globalCardId == nil, let def = defaultCard, !def.isArchived {
+                    globalCardId = def.id
                 }
             }
             .onChange(of: selectedPhotoItems) { _, newItems in
@@ -165,15 +166,14 @@ struct ScreenshotImportView: View {
             }
             do {
                 let blocks = try await VisionOCRService.recognizeTextBlocks(from: image)
-                var parsed = ScreenshotBillParser.parse(
+                let fallback = globalCardId ?? (defaultCard?.isArchived == false ? defaultCard?.id : nil) ?? activeCards.first?.id
+                let parsed = ScreenshotBillParser.parse(
                     blocks: blocks,
                     cards: allCards,
-                    existingRecords: existingRecords
+                    existingRecords: existingRecords,
+                    fallbackCardId: fallback,
+                    existingDrafts: parsedAll
                 )
-                let fallback = globalCardId ?? defaultCard?.id ?? activeCards.first?.id
-                for idx in parsed.indices where parsed[idx].suggestedCardId == nil {
-                    parsed[idx].suggestedCardId = fallback
-                }
                 parsedAll.append(contentsOf: parsed)
             } catch {
                 statusMessage = "识别时出现错误：\(error.localizedDescription)"
@@ -189,7 +189,8 @@ struct ScreenshotImportView: View {
 
     private func commitSelectedDrafts() {
         let cardMap = Dictionary(uniqueKeysWithValues: activeCards.map { ($0.id, $0) })
-        let fallbackCard = (globalCardId.flatMap { cardMap[$0] }) ?? defaultCard ?? activeCards.first
+        let validDefault = (defaultCard?.isArchived == false) ? defaultCard : nil
+        let fallbackCard = (globalCardId.flatMap { cardMap[$0] }) ?? validDefault ?? activeCards.first
 
         for draft in drafts where draft.isSelected && draft.amount > 0 {
             let targetCard = draft.suggestedCardId.flatMap { cardMap[$0] } ?? fallbackCard
@@ -242,7 +243,10 @@ private struct DraftRowEditor: View {
                         .multilineTextAlignment(.trailing)
                         .frame(width: 78)
                         .onChange(of: amountString) { _, newValue in
-                            if let dec = Decimal(string: newValue.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if trimmed.isEmpty {
+                                draft.amount = 0
+                            } else if let dec = Decimal(string: trimmed) {
                                 draft.amount = dec
                             }
                         }

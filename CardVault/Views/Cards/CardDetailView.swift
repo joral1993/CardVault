@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 struct CardDetailView: View {
     @Environment(\.dismiss) private var dismiss
@@ -42,24 +43,26 @@ struct CardDetailView: View {
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
                     .listRowBackground(Color.clear)
 
-                HStack(spacing: 12) {
-                    Button {
-                        showingManualRecord = true
-                    } label: {
-                        Label("记一笔", systemImage: "plus.circle.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
+                if !card.isArchived {
+                    HStack(spacing: 12) {
+                        Button {
+                            showingManualRecord = true
+                        } label: {
+                            Label("记一笔", systemImage: "plus.circle.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
 
-                    Button {
-                        showingOCRImport = true
-                    } label: {
-                        Label("截图识图", systemImage: "doc.viewfinder")
-                            .frame(maxWidth: .infinity)
+                        Button {
+                            showingOCRImport = true
+                        } label: {
+                            Label("截图识图", systemImage: "doc.viewfinder")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
                     }
-                    .buttonStyle(.bordered)
+                    .listRowBackground(Color.clear)
                 }
-                .listRowBackground(Color.clear)
             }
 
             Section("敏感信息（面容 ID 保护）") {
@@ -193,7 +196,7 @@ struct CardDetailView: View {
                     ForEach(periodRecords) { rec in
                         HStack {
                             Image(systemName: rec.category.systemImage)
-                                .foregroundStyle(.accent)
+                                .foregroundStyle(Color.accentColor)
                                 .frame(width: 24)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(rec.merchant).font(.subheadline)
@@ -222,6 +225,8 @@ struct CardDetailView: View {
                 Button {
                     card.isArchived.toggle()
                     try? modelContext.save()
+                    let latestCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? []
+                    Task { await RepaymentNotificationService.rescheduleFromDefaults(cards: latestCards) }
                 } label: {
                     Label(
                         card.isArchived ? "取消归档（恢复到卡册）" : "归档 / 标记已销户",
@@ -258,6 +263,8 @@ struct CardDetailView: View {
                 CardFaceStorage.shared.deleteImage(filename: card.customImageFilename)
                 modelContext.delete(card)
                 try? modelContext.save()
+                let latestCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? []
+                Task { await RepaymentNotificationService.rescheduleFromDefaults(cards: latestCards) }
                 dismiss()
             }
         } message: {

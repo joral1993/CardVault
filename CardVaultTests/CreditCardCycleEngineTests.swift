@@ -1,3 +1,4 @@
+import SwiftData
 import XCTest
 @testable import CardVault
 
@@ -50,12 +51,20 @@ final class CreditCardCycleEngineTests: XCTestCase {
         XCTAssertEqual(next, date(2026, 12, 28))
     }
 
-    func testAnnualFeeSwipeProgressRespectsRefundsAndSummarySwipeCount() {
+    @MainActor
+    func testAnnualFeeSwipeProgressRespectsRefundsAndSummarySwipeCount() throws {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
+        let context = container.mainContext
+
         let card = BankCard(bankName: "招商银行", cardName: "经典白", lastFourDigits: "8848")
+        context.insert(card)
         let r1 = SpendingRecord(card: card, amount: 100, date: date(2026, 3, 1), merchant: "A", swipeCount: 1, isRefund: false)
         let r2 = SpendingRecord(card: card, amount: 50, date: date(2026, 4, 1), merchant: "退款", swipeCount: 0, isRefund: true)
         let r3 = SpendingRecord(card: card, amount: 2000, date: date(2026, 5, 1), merchant: "5月账单汇总", entrySource: .monthlySummary, swipeCount: 4, isRefund: false)
         let rOld = SpendingRecord(card: card, amount: 100, date: date(2025, 11, 1), merchant: "去年", swipeCount: 1, isRefund: false)
+        [r1, r2, r3, rOld].forEach { context.insert($0) }
+        try context.save()
 
         let progress = CreditCardCycleEngine.annualFeeSwipeProgress(
             records: [r1, r2, r3, rOld],

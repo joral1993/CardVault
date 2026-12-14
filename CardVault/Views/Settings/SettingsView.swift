@@ -24,6 +24,7 @@ struct SettingsView: View {
     @State private var importPassphrase = ""
     @State private var importMode: RestoreMode = .merge
     @State private var showingImportConfirm = false
+    @State private var showingReplaceAllWarning = false
 
     @State private var alertTitle = ""
     @State private var alertMessage = ""
@@ -112,8 +113,8 @@ struct SettingsView: View {
             .fileExporter(
                 isPresented: $showingFileExporter,
                 document: exportDocument,
-                contentType: .json,
-                defaultFilename: "CardVault-Backup-\(Date().formatted(.iso8601.year().month().day())).cardvault"
+                contentType: .cardVaultBackup,
+                defaultFilename: "CardVault-Backup-\(Date().formatted(.iso8601.year().month().day()))"
             ) { result in
                 switch result {
                 case .success:
@@ -197,14 +198,27 @@ struct SettingsView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(importMode == .replaceAll ? "确认覆盖" : "开始合并") {
-                        executeImport()
+                        if importMode == .replaceAll {
+                            showingReplaceAllWarning = true
+                        } else {
+                            executeImport()
+                        }
                     }
                     .disabled(pendingImportIsEncrypted && importPassphrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
+            .alert("确认清空本地数据并完全覆盖？", isPresented: $showingReplaceAllWarning) {
+                Button("取消", role: .cancel) {}
+                Button("清空并覆盖", role: .destructive) {
+                    executeImport()
+                }
+            } message: {
+                Text("此操作会删除当前设备上的所有卡片、消费记录与 Keychain 敏感信息，且不可撤销。")
+            }
         }
     }
 
+    @MainActor
     private func prepareExport() async {
         if exportIncludeSecrets {
             let ok = await BiometricAuthService.shared.authenticate(reason: "验证身份以导出包含敏感卡号与安全码的加密备份")
@@ -245,6 +259,7 @@ struct SettingsView: View {
         }
     }
 
+    @MainActor
     private func executeImport() {
         guard let data = pendingImportData else { return }
         do {
@@ -257,6 +272,8 @@ struct SettingsView: View {
                 mode: importMode,
                 context: modelContext
             )
+            let latestCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? []
+            Task { await RepaymentNotificationService.rescheduleFromDefaults(cards: latestCards) }
             showingImportConfirm = false
             showAlert(
                 title: "恢复成功",

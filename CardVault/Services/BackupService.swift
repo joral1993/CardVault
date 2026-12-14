@@ -358,8 +358,12 @@ final class BackupService {
     }
 }
 
+extension UTType {
+    static let cardVaultBackup = UTType(exportedAs: "com.personal.cardvault.backup")
+}
+
 struct CardVaultBackupDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.json, .data] }
+    static var readableContentTypes: [UTType] { [.cardVaultBackup, .json, .data] }
 
     var data: Data
 

@@ -35,7 +35,7 @@ struct CardMonthlyDetailView: View {
                     ForEach(monthRecords) { rec in
                         HStack {
                             Image(systemName: rec.category.systemImage)
-                                .foregroundStyle(.accent)
+                                .foregroundStyle(Color.accentColor)
                                 .frame(width: 24)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(rec.merchant).font(.subheadline)

@@ -215,7 +215,7 @@ final class BankCard {
 final class SpendingRecord {
     @Attribute(.unique) var id: UUID
     var card: BankCard?
-    var amount: Decimal
+    var amountCents: Int64
     var date: Date
     var merchant: String
     var categoryRaw: String
@@ -240,7 +240,7 @@ final class SpendingRecord {
     ) {
         self.id = id
         self.card = card
-        self.amount = amount
+        self.amountCents = SpendingRecord.decimalToCents(amount)
         self.date = date
         self.merchant = merchant
         self.categoryRaw = category.rawValue
@@ -253,6 +253,18 @@ final class SpendingRecord {
         self.isRefund = isRefund
         self.notes = notes
         self.createdAt = createdAt
+    }
+
+    var amount: Decimal {
+        get { Decimal(amountCents) / 100 }
+        set { amountCents = SpendingRecord.decimalToCents(newValue) }
+    }
+
+    static func decimalToCents(_ value: Decimal) -> Int64 {
+        var scaled = value * 100
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 0, .plain)
+        return NSDecimalNumber(decimal: rounded).int64Value
     }
 
     var category: SpendingCategory {

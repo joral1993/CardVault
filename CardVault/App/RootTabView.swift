@@ -6,6 +6,7 @@ struct RootTabView: View {
 
     @State private var isUnlocked = false
     @State private var isInBackground = false
+    @State private var isAuthenticating = false
 
     var body: some View {
         ZStack {
@@ -36,7 +37,7 @@ struct RootTabView: View {
                 VStack(spacing: 20) {
                     Image(systemName: "lock.shield.fill")
                         .font(.system(size: 56))
-                        .foregroundStyle(.accent)
+                        .foregroundStyle(Color.accentColor)
                     Text("卡册已锁定")
                         .font(.title2.bold())
                     Text("请使用面容 ID 或设备密码解锁查看卡片与消费数据")
@@ -68,10 +69,12 @@ struct RootTabView: View {
             switch phase {
             case .active:
                 isInBackground = false
-                if appLockEnabled && !isUnlocked {
+                if appLockEnabled && !isUnlocked && !isAuthenticating {
                     Task { await requestUnlock() }
                 }
-            case .inactive, .background:
+            case .inactive:
+                isInBackground = true
+            case .background:
                 isInBackground = true
                 if appLockEnabled {
                     isUnlocked = false
@@ -87,6 +90,9 @@ struct RootTabView: View {
     }
 
     private func requestUnlock() async {
+        guard !isAuthenticating else { return }
+        isAuthenticating = true
+        defer { isAuthenticating = false }
         let ok = await BiometricAuthService.shared.authenticate(reason: "解锁卡册")
         if ok {
             isUnlocked = true
