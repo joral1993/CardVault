@@ -142,4 +142,63 @@ final class ScreenshotBillParserTests: XCTestCase {
         XCTAssertEqual(drafts.count, 1)
         XCTAssertNil(drafts[0].suggestedCardId)
     }
+
+    @MainActor
+    func testParsesYearMonthHeaderWithDayOnlyPillsAndIconBadge() throws {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
+        let context = container.mainContext
+
+        let card = BankCard(bankName: "中国银行", cardName: "高端卡", lastFourDigits: "9578", themePresetId: "boc")
+        context.insert(card)
+        try context.save()
+
+        let blocks: [OCRTextBlock] = [
+            OCRTextBlock(text: "2026-12", minX: 0.05, midY: 0.86),
+            OCRTextBlock(text: "信用卡(9578)", minX: 0.25, midY: 0.86),
+            OCRTextBlock(text: "08日", minX: 0.05, midY: 0.72),
+            OCRTextBlock(text: "湖南高端卡返现...", minX: 0.10, midY: 0.66),
+            OCRTextBlock(text: "+ ¥ 16.76 >", minX: 0.72, midY: 0.66),
+            OCRTextBlock(text: "信用卡9578 10:41", minX: 0.10, midY: 0.62),
+            OCRTextBlock(text: "付", minX: 0.04, midY: 0.56),
+            OCRTextBlock(text: "晨光文具", minX: 0.10, midY: 0.56),
+            OCRTextBlock(text: "－ ¥ 666.00 >", minX: 0.72, midY: 0.56),
+            OCRTextBlock(text: "信用卡9578 10:41", minX: 0.10, midY: 0.52),
+            OCRTextBlock(text: "04日", minX: 0.05, midY: 0.44),
+            OCRTextBlock(text: "付", minX: 0.04, midY: 0.38),
+            OCRTextBlock(text: "一个达不刘", minX: 0.10, midY: 0.38),
+            OCRTextBlock(text: "－ ¥ 666.00 >", minX: 0.72, midY: 0.38),
+            OCRTextBlock(text: "信用卡9578 16:13", minX: 0.10, midY: 0.34)
+        ]
+
+        let drafts = ScreenshotBillParser.parse(
+            blocks: blocks,
+            cards: [card],
+            existingRecords: [],
+            referenceDate: date(2026, 12, 14),
+            calendar: calendar
+        )
+
+        XCTAssertEqual(drafts.count, 3)
+
+        XCTAssertEqual(drafts[0].merchant, "湖南高端卡返现")
+        XCTAssertEqual(drafts[0].amount, Decimal(string: "16.76")!)
+        XCTAssertEqual(drafts[0].transactionType, .refund)
+        XCTAssertEqual(calendar.component(.year, from: drafts[0].date), 2026)
+        XCTAssertEqual(calendar.component(.month, from: drafts[0].date), 12)
+        XCTAssertEqual(calendar.component(.day, from: drafts[0].date), 8)
+        XCTAssertEqual(calendar.component(.hour, from: drafts[0].date), 10)
+        XCTAssertEqual(calendar.component(.minute, from: drafts[0].date), 41)
+
+        XCTAssertEqual(drafts[1].merchant, "晨光文具")
+        XCTAssertEqual(drafts[1].amount, Decimal(666))
+        XCTAssertEqual(drafts[1].transactionType, .expense)
+        XCTAssertEqual(calendar.component(.day, from: drafts[1].date), 8)
+
+        XCTAssertEqual(drafts[2].merchant, "一个达不刘")
+        XCTAssertEqual(calendar.component(.day, from: drafts[2].date), 4)
+        XCTAssertEqual(calendar.component(.hour, from: drafts[2].date), 16)
+        XCTAssertEqual(calendar.component(.minute, from: drafts[2].date), 13)
+        XCTAssertEqual(drafts[2].suggestedCardId, card.id)
+    }
 }

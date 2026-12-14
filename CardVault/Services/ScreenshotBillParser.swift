@@ -96,13 +96,25 @@ struct ScreenshotBillParser {
 
         let rows = groupIntoVisualRows(blocks.filter { $0.midY <= 0.94 && $0.midY >= 0.05 })
         var drafts: [ParsedTransactionDraft] = []
+        let refComps = calendar.dateComponents([.year, .month], from: referenceDate)
+        var currentYearMonth: (year: Int, month: Int) = (refComps.year ?? 2026, refComps.month ?? 1)
         var currentSectionDate: Date? = nil
 
         for index in rows.indices {
             let rowText = rows[index].combinedText.trimmingCharacters(in: .whitespacesAndNewlines)
             if rowText.isEmpty { continue }
 
-            let rowDate = extractDate(from: rowText, referenceDate: referenceDate, calendar: calendar)
+            // Track page-level YYYY-MM / YYYY年MM月 headers (e.g. "2026-12 信用卡(9578)")
+            if let ym = extractYearMonth(from: rowText) {
+                currentYearMonth = ym
+            }
+
+            let rowDate = extractDate(
+                from: rowText,
+                yearMonthHint: currentYearMonth,
+                referenceDate: referenceDate,
+                calendar: calendar
+            )
             let amountMatch = extractAmount(from: rowText)
 
             if amountMatch == nil {
@@ -118,14 +130,21 @@ struct ScreenshotBillParser {
 
             guard let matched = amountMatch, matched.amount > 0 else { continue }
 
-            // Check next row for a date/time if this row doesn't have one (common in WeChat/bank bills)
+            // Check next row for a date/time/card-tail if this row doesn't have one (common in WeChat/bank bills)
             var txDate = rowDate
             var txTime = extractTime(from: rowText)
+            var nextRowTextForCard = ""
             if index + 1 < rows.count {
                 let nextText = rows[index + 1].combinedText
                 if extractAmount(from: nextText) == nil {
+                    nextRowTextForCard = nextText
                     if txDate == nil {
-                        txDate = extractDate(from: nextText, referenceDate: referenceDate, calendar: calendar)
+                        txDate = extractDate(
+                            from: nextText,
+                            yearMonthHint: currentYearMonth,
+                            referenceDate: referenceDate,
+                            calendar: calendar
+                        )
                     }
                     if txTime == nil {
                         txTime = extractTime(from: nextText)
@@ -140,12 +159,12 @@ struct ScreenshotBillParser {
                 let prevText = cleanMerchantText(from: rows[index - 1].combinedText, amountToken: "")
                 if extractAmount(from: rows[index - 1].combinedText) == nil
                     && !isNoiseRow(rows[index - 1].combinedText)
-                    && extractDate(from: rows[index - 1].combinedText, referenceDate: referenceDate, calendar: calendar) == nil {
+                    && extractDate(from: rows[index - 1].combinedText, yearMonthHint: currentYearMonth, referenceDate: referenceDate, calendar: calendar) == nil {
                     merchant = prevText
                 }
             }
 
-            let rowCardId = matchCard(in: rowText, cards: activeCards)?.id ?? defaultCardId
+            let rowCardId = matchCard(in: "\(rowText) \(nextRowTextForCard)", cards: activeCards)?.id ?? defaultCardId
             let combinedForType = "\(rowText) \(merchant)"
             let txType: TransactionType
             if repaymentKeywords.contains(where: { combinedForType.contains($0) }) {
@@ -241,9 +260,9 @@ struct ScreenshotBillParser {
 
     private static func extractAmount(from text: String) -> AmountMatch? {
         // Matches either:
-        // 1) Two-decimal amounts: -38.50, ¥1,234.56, ¥ +129.00, 50.00元
+        // 1) Two-decimal amounts: -38.50, – ¥ 666.00, ¥1,234.56, ¥ +129.00, 50.00元
         // 2) Integer amounts with explicit currency symbol/unit: ¥100, -¥88, 50元
-        let pattern = #"([+-])?\s*([¥￥])?\s*([+-])?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})|\d+\.\d{2}|\d+(?:,\d{3})*)\s*(元)?"#
+        let pattern = #"([+\-−–—－＋])?\s*([¥￥])?\s*([+\-−–—－＋])?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})|\d+\.\d{2}|\d+(?:,\d{3})*)\s*(元)?"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
         let nsRange = NSRange(text.startIndex..., in: text)
         let matches = regex.matches(in: text, range: nsRange)
@@ -267,13 +286,33 @@ struct ScreenshotBillParser {
 
             let numStr = numStrRaw.replacingOccurrences(of: ",", with: "")
             guard let decimal = Decimal(string: numStr), decimal > 0 else { continue }
-            let isPositiveSign = (sign == "+")
+            let isPositiveSign = (sign == "+" || sign == "＋")
             return AmountMatch(amount: decimal, isPositiveSign: isPositiveSign, rawToken: rawToken)
         }
         return nil
     }
 
-    private static func extractDate(from text: String, referenceDate: Date, calendar: Calendar) -> Date? {
+    private static func extractYearMonth(from text: String) -> (year: Int, month: Int)? {
+        // Match YYYY-MM, YYYY/MM, YYYY年MM月 (not followed by a day)
+        let pattern = #"(20\d{2})\s*[-/年]\s*(\d{1,2})\s*月?(?![-/]\d|\d|日)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let yr = Range(match.range(at: 1), in: text),
+              let mr = Range(match.range(at: 2), in: text),
+              let y = Int(text[yr]),
+              let m = Int(text[mr]),
+              (1...12).contains(m) else {
+            return nil
+        }
+        return (y, m)
+    }
+
+    private static func extractDate(
+        from text: String,
+        yearMonthHint: (year: Int, month: Int),
+        referenceDate: Date,
+        calendar: Calendar
+    ) -> Date? {
         let refComps = calendar.dateComponents([.year, .month, .day], from: referenceDate)
         let refYear = refComps.year ?? 2026
 
@@ -309,6 +348,21 @@ struct ScreenshotBillParser {
                 y -= 1
             }
             return CreditCardCycleEngine.clampedDate(year: y, month: m, day: d, calendar: calendar)
+        }
+
+        // Pattern 3: Day-only section header like "08日" or "8日" (uses page-level YYYY-MM header)
+        let dayOnlyPattern = #"^\s*(\d{1,2})\s*[日号]\s*$"#
+        if let regex = try? NSRegularExpression(pattern: dayOnlyPattern),
+           let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+           let dr = Range(match.range(at: 1), in: text),
+           let d = Int(text[dr]),
+           (1...31).contains(d) {
+            return CreditCardCycleEngine.clampedDate(
+                year: yearMonthHint.year,
+                month: yearMonthHint.month,
+                day: d,
+                calendar: calendar
+            )
         }
 
         return nil
@@ -366,17 +420,21 @@ struct ScreenshotBillParser {
                 )
             }
         }
-        // Drop isolated 1-char ASCII/symbol OCR icon artifacts (keep Chinese characters & multi-char English words)
+        // Drop isolated 1-char ASCII/symbol OCR icon artifacts & single icon badges ("付", "收", "转")
+        let iconBadges: Set<String> = ["付", "收", "转", "退", "还"]
         let tokens = cleaned
             .split(whereSeparator: { $0.isWhitespace })
             .map(String.init)
-            .filter { token in
+            .enumerated()
+            .filter { idx, token in
                 let trimmed = token.trimmingCharacters(in: .punctuationCharacters.union(.symbols))
                 guard !trimmed.isEmpty else { return false }
+                if idx == 0 && iconBadges.contains(trimmed) { return false }
                 let hasChinese = trimmed.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
                 if hasChinese { return true }
                 return trimmed.count >= 2 && trimmed.unicodeScalars.contains { CharacterSet.alphanumerics.contains($0) }
             }
+            .map(\.element)
         return tokens
             .joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
