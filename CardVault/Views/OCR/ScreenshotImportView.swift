@@ -201,8 +201,9 @@ struct ScreenshotImportView: View {
                 merchant: draft.merchant.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "消费记录" : draft.merchant,
                 category: draft.category,
                 entrySource: .screenshotOCR,
-                swipeCount: draft.isRefund ? 0 : 1,
-                isRefund: draft.isRefund
+                transactionType: draft.transactionType,
+                swipeCount: draft.transactionType == .expense ? 1 : 0,
+                isRefund: draft.transactionType == .refund
             )
             modelContext.insert(record)
         }
@@ -236,12 +237,13 @@ private struct DraftRowEditor: View {
                 Spacer()
 
                 HStack(spacing: 2) {
-                    Text(draft.isRefund ? "+¥" : "-¥")
-                        .foregroundStyle(draft.isRefund ? .green : .primary)
+                    Text(draft.transactionType.isPositive ? "+¥" : "-¥")
+                        .foregroundStyle(amountColor)
                     TextField("0.00", text: $amountString)
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 78)
+                        .foregroundStyle(amountColor)
                         .onChange(of: amountString) { _, newValue in
                             let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
                             if trimmed.isEmpty {
@@ -260,6 +262,13 @@ private struct DraftRowEditor: View {
                     .foregroundStyle(.orange)
             }
 
+            Picker("交易方向", selection: $draft.transactionType) {
+                ForEach(TransactionType.allCases) { type in
+                    Text(type.displayName).tag(type)
+                }
+            }
+            .pickerStyle(.segmented)
+
             HStack {
                 DatePicker("", selection: $draft.date, displayedComponents: .date)
                     .labelsHidden()
@@ -273,10 +282,6 @@ private struct DraftRowEditor: View {
                     }
                 }
                 .labelsHidden()
-
-                Toggle("退款", isOn: $draft.isRefund)
-                    .toggleStyle(.button)
-                    .controlSize(.mini)
             }
 
             Picker("归属卡片", selection: Binding(
@@ -292,6 +297,14 @@ private struct DraftRowEditor: View {
         .padding(.vertical, 4)
         .onAppear {
             amountString = "\(draft.amount)"
+        }
+    }
+
+    private var amountColor: Color {
+        switch draft.transactionType {
+        case .expense: return .primary
+        case .refund: return .green
+        case .repayment: return .blue
         }
     }
 }

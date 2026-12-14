@@ -75,6 +75,7 @@ struct BackupRecordDTO: Codable {
     let merchant: String
     let categoryRaw: String
     let entrySourceRaw: String
+    let transactionTypeRaw: String?
     let swipeCount: Int
     let isRefund: Bool
     let notes: String
@@ -114,6 +115,7 @@ final class BackupService {
                     merchant: rec.merchant,
                     categoryRaw: rec.categoryRaw,
                     entrySourceRaw: rec.entrySourceRaw,
+                    transactionTypeRaw: rec.transactionType.rawValue,
                     swipeCount: rec.swipeCount,
                     isRefund: rec.isRefund,
                     notes: rec.notes,
@@ -327,6 +329,7 @@ final class BackupService {
                     merchant: rdto.merchant,
                     category: SpendingCategory(rawValue: rdto.categoryRaw) ?? .other,
                     entrySource: EntrySource(rawValue: rdto.entrySourceRaw) ?? .manual,
+                    transactionType: rdto.transactionTypeRaw.flatMap(TransactionType.init(rawValue:)),
                     swipeCount: rdto.swipeCount,
                     isRefund: rdto.isRefund,
                     notes: rdto.notes,

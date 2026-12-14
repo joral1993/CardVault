@@ -38,15 +38,28 @@ struct CardMonthlyDetailView: View {
                                 .foregroundStyle(Color.accentColor)
                                 .frame(width: 24)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(rec.merchant).font(.subheadline)
+                                HStack(spacing: 6) {
+                                    Text(rec.merchant).font(.subheadline)
+                                    if rec.transactionType != .expense {
+                                        Text(rec.transactionType.displayName)
+                                            .font(.caption2)
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 1)
+                                            .background(
+                                                (rec.transactionType == .refund ? Color.green : Color.blue).opacity(0.15),
+                                                in: Capsule()
+                                            )
+                                            .foregroundStyle(rec.transactionType == .refund ? .green : .blue)
+                                    }
+                                }
                                 Text("\(rec.date.formatted(date: .abbreviated, time: .omitted)) · \(rec.category.displayName) · \(rec.entrySource.displayName)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(rec.isRefund ? "+\(CurrencyFormatter.rmb(rec.amount))" : "-\(CurrencyFormatter.rmb(rec.amount))")
+                            Text(rec.transactionType.isPositive ? "+\(CurrencyFormatter.rmb(rec.amount))" : "-\(CurrencyFormatter.rmb(rec.amount))")
                                 .font(.subheadline.monospacedDigit().bold())
-                                .foregroundStyle(rec.isRefund ? .green : .primary)
+                                .foregroundStyle(rec.transactionType == .refund ? .green : (rec.transactionType == .repayment ? .blue : .primary))
                         }
                     }
                     .onDelete { offsets in

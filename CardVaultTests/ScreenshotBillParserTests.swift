@@ -31,10 +31,13 @@ final class ScreenshotBillParserTests: XCTestCase {
             OCRTextBlock(text: "招商银行信用卡 尾号8848", minX: 0.10, midY: 0.90),
             OCRTextBlock(text: "可用额度 50,000.00", minX: 0.10, midY: 0.85),
             OCRTextBlock(text: "当前余额 1,234.56", minX: 0.10, midY: 0.80),
-            OCRTextBlock(text: "自动还款 5,000.00", minX: 0.10, midY: 0.77),
+            // Row 0: Repayment (should be parsed as positive repayment)
+            OCRTextBlock(text: "自动还款", minX: 0.08, midY: 0.77),
+            OCRTextBlock(text: "+5,000.00", minX: 0.78, midY: 0.77),
             OCRTextBlock(text: "12月 支出¥1,234.56", minX: 0.10, midY: 0.74),
-            // Row 1: Starbucks spending with date on next line
-            OCRTextBlock(text: "星巴克咖啡", minX: 0.08, midY: 0.70),
+            // Row 1: Starbucks spending with icon artifact & date on next line
+            OCRTextBlock(text: "©", minX: 0.02, midY: 0.70),
+            OCRTextBlock(text: "星巴克咖啡 交易成功 >", minX: 0.08, midY: 0.70),
             OCRTextBlock(text: "-38.50", minX: 0.78, midY: 0.70),
             OCRTextBlock(text: "12-10 09:20", minX: 0.08, midY: 0.66),
             // Row 2: Refund
@@ -55,21 +58,27 @@ final class ScreenshotBillParserTests: XCTestCase {
             calendar: calendar
         )
 
-        XCTAssertEqual(drafts.count, 3)
-        XCTAssertEqual(drafts[0].merchant, "星巴克咖啡")
-        XCTAssertEqual(drafts[0].amount, Decimal(string: "38.50")!)
-        XCTAssertEqual(drafts[0].category, .dining)
-        XCTAssertFalse(drafts[0].isRefund)
-        XCTAssertEqual(drafts[0].suggestedCardId, cmbActive.id)
-        XCTAssertTrue(calendar.isDate(drafts[0].date, inSameDayAs: date(2026, 12, 10)))
+        XCTAssertEqual(drafts.count, 4)
+        XCTAssertEqual(drafts[0].merchant, "自动还款")
+        XCTAssertEqual(drafts[0].amount, Decimal(5000))
+        XCTAssertEqual(drafts[0].transactionType, .repayment)
+        XCTAssertTrue(drafts[0].transactionType.isPositive)
 
-        XCTAssertEqual(drafts[1].amount, Decimal(string: "129.00")!)
-        XCTAssertTrue(drafts[1].isRefund)
-        XCTAssertTrue(calendar.isDate(drafts[1].date, inSameDayAs: date(2026, 12, 11)))
+        XCTAssertEqual(drafts[1].merchant, "星巴克咖啡")
+        XCTAssertEqual(drafts[1].amount, Decimal(string: "38.50")!)
+        XCTAssertEqual(drafts[1].category, .dining)
+        XCTAssertEqual(drafts[1].transactionType, .expense)
+        XCTAssertEqual(drafts[1].suggestedCardId, cmbActive.id)
+        XCTAssertTrue(calendar.isDate(drafts[1].date, inSameDayAs: date(2026, 12, 10)))
 
-        XCTAssertEqual(drafts[2].amount, Decimal(100))
-        XCTAssertEqual(drafts[2].category, .utilities)
-        XCTAssertFalse(drafts[2].isRefund)
+        XCTAssertEqual(drafts[2].amount, Decimal(string: "129.00")!)
+        XCTAssertEqual(drafts[2].transactionType, .refund)
+        XCTAssertTrue(drafts[2].transactionType.isPositive)
+        XCTAssertTrue(calendar.isDate(drafts[2].date, inSameDayAs: date(2026, 12, 11)))
+
+        XCTAssertEqual(drafts[3].amount, Decimal(100))
+        XCTAssertEqual(drafts[3].category, .utilities)
+        XCTAssertEqual(drafts[3].transactionType, .expense)
     }
 
     @MainActor

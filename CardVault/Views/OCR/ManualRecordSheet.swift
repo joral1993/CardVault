@@ -16,7 +16,7 @@ struct ManualRecordSheet: View {
     @State private var merchant = ""
     @State private var date = Date()
     @State private var category: SpendingCategory = .dining
-    @State private var isRefund = false
+    @State private var transactionType: TransactionType = .expense
     @State private var summarySwipeCount = 1
     @State private var notes = ""
 
@@ -71,7 +71,12 @@ struct ManualRecordSheet: View {
                     if isMonthlySummary {
                         Stepper("计入免年费刷卡笔数：\(summarySwipeCount) 笔", value: $summarySwipeCount, in: 0...50)
                     } else {
-                        Toggle("这是退款 / 返现（统计时扣减）", isOn: $isRefund)
+                        Picker("交易类型", selection: $transactionType) {
+                            ForEach(TransactionType.allCases) { type in
+                                Text(type.displayName).tag(type)
+                            }
+                        }
+                        .pickerStyle(.segmented)
                     }
                 }
 
@@ -113,6 +118,7 @@ struct ManualRecordSheet: View {
               let card = activeCards.first(where: { $0.id == cardId }) else { return }
 
         let finalMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedType: TransactionType = isMonthlySummary ? .expense : transactionType
         let record = SpendingRecord(
             card: card,
             amount: amount,
@@ -120,8 +126,9 @@ struct ManualRecordSheet: View {
             merchant: finalMerchant.isEmpty ? (isMonthlySummary ? "月度账单汇总" : "消费记录") : finalMerchant,
             category: category,
             entrySource: isMonthlySummary ? .monthlySummary : .manual,
-            swipeCount: isMonthlySummary ? summarySwipeCount : (isRefund ? 0 : 1),
-            isRefund: isMonthlySummary ? false : isRefund,
+            transactionType: resolvedType,
+            swipeCount: isMonthlySummary ? summarySwipeCount : (resolvedType == .expense ? 1 : 0),
+            isRefund: resolvedType == .refund,
             notes: notes.trimmingCharacters(in: .whitespacesAndNewlines)
         )
         modelContext.insert(record)

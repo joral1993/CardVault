@@ -101,6 +101,26 @@ enum EntrySource: String, Codable, CaseIterable {
     }
 }
 
+enum TransactionType: String, Codable, CaseIterable, Identifiable {
+    case expense
+    case refund
+    case repayment
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .expense: return "支出"
+        case .refund: return "退款"
+        case .repayment: return "还款"
+        }
+    }
+
+    var isPositive: Bool {
+        self != .expense
+    }
+}
+
 @Model
 final class BankCard {
     @Attribute(.unique) var id: UUID
@@ -220,6 +240,7 @@ final class SpendingRecord {
     var merchant: String
     var categoryRaw: String
     var entrySourceRaw: String
+    var transactionTypeRaw: String?
     var swipeCount: Int
     var isRefund: Bool
     var notes: String
@@ -233,6 +254,7 @@ final class SpendingRecord {
         merchant: String,
         category: SpendingCategory = .other,
         entrySource: EntrySource = .manual,
+        transactionType: TransactionType? = nil,
         swipeCount: Int? = nil,
         isRefund: Bool = false,
         notes: String = "",
@@ -245,12 +267,14 @@ final class SpendingRecord {
         self.merchant = merchant
         self.categoryRaw = category.rawValue
         self.entrySourceRaw = entrySource.rawValue
+        let resolvedType = transactionType ?? (isRefund ? .refund : .expense)
+        self.transactionTypeRaw = resolvedType.rawValue
+        self.isRefund = (resolvedType == .refund)
         if let swipeCount {
             self.swipeCount = max(0, swipeCount)
         } else {
-            self.swipeCount = isRefund ? 0 : 1
+            self.swipeCount = (resolvedType == .expense) ? 1 : 0
         }
-        self.isRefund = isRefund
         self.notes = notes
         self.createdAt = createdAt
     }
@@ -277,7 +301,27 @@ final class SpendingRecord {
         set { entrySourceRaw = newValue.rawValue }
     }
 
+    var transactionType: TransactionType {
+        get {
+            if let raw = transactionTypeRaw, let t = TransactionType(rawValue: raw) {
+                return t
+            }
+            return isRefund ? .refund : .expense
+        }
+        set {
+            transactionTypeRaw = newValue.rawValue
+            isRefund = (newValue == .refund)
+        }
+    }
+
     var signedAmount: Decimal {
-        isRefund ? -amount : amount
+        switch transactionType {
+        case .expense:
+            return amount
+        case .refund:
+            return -amount
+        case .repayment:
+            return 0
+        }
     }
 }

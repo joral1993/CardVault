@@ -25,16 +25,17 @@ final class SpendingStatsEngineTests: XCTestCase {
         context.insert(archivedCard)
 
         let r1 = SpendingRecord(card: activeCard, amount: Decimal(string: "120.50")!, date: date(2026, 12, 2), merchant: "星巴克")
-        let r2 = SpendingRecord(card: activeCard, amount: Decimal(string: "20.50")!, date: date(2026, 12, 3), merchant: "退款", isRefund: true)
+        let r2 = SpendingRecord(card: activeCard, amount: Decimal(string: "20.50")!, date: date(2026, 12, 3), merchant: "退款", transactionType: .refund)
+        let rRepay = SpendingRecord(card: activeCard, amount: Decimal(string: "5000.00")!, date: date(2026, 12, 4), merchant: "自动还款", transactionType: .repayment)
         let r3 = SpendingRecord(card: activeCard, amount: Decimal(string: "500.00")!, date: date(2026, 12, 10), merchant: "12月补录汇总", entrySource: .monthlySummary, swipeCount: 3)
         let rArchived = SpendingRecord(card: archivedCard, amount: Decimal(string: "300.00")!, date: date(2026, 12, 5), merchant: "超市")
         let rOtherMonth = SpendingRecord(card: activeCard, amount: Decimal(string: "999.00")!, date: date(2026, 11, 28), merchant: "上月")
-        [r1, r2, r3, rArchived, rOtherMonth].forEach { context.insert($0) }
+        [r1, r2, rRepay, r3, rArchived, rOtherMonth].forEach { context.insert($0) }
         try context.save()
 
         let totals = SpendingStatsEngine.monthlyCardTotals(
             cards: [activeCard, archivedCard],
-            records: [r1, r2, r3, rArchived, rOtherMonth],
+            records: [r1, r2, rRepay, r3, rArchived, rOtherMonth],
             year: 2026,
             month: 12,
             calendar: calendar

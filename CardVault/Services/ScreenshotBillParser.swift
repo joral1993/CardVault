@@ -12,10 +12,15 @@ struct ParsedTransactionDraft: Identifiable, Equatable {
     var date: Date
     var merchant: String
     var category: SpendingCategory
-    var isRefund: Bool
+    var transactionType: TransactionType
     var suggestedCardId: UUID?
     var isPossibleDuplicate: Bool
     var isSelected: Bool
+
+    var isRefund: Bool {
+        get { transactionType == .refund }
+        set { transactionType = newValue ? .refund : .expense }
+    }
 
     init(
         id: UUID = UUID(),
@@ -23,7 +28,7 @@ struct ParsedTransactionDraft: Identifiable, Equatable {
         date: Date,
         merchant: String,
         category: SpendingCategory = .other,
-        isRefund: Bool = false,
+        transactionType: TransactionType = .expense,
         suggestedCardId: UUID? = nil,
         isPossibleDuplicate: Bool = false,
         isSelected: Bool = true
@@ -33,7 +38,7 @@ struct ParsedTransactionDraft: Identifiable, Equatable {
         self.date = date
         self.merchant = merchant
         self.category = category
-        self.isRefund = isRefund
+        self.transactionType = transactionType
         self.suggestedCardId = suggestedCardId
         self.isPossibleDuplicate = isPossibleDuplicate
         self.isSelected = isSelected
@@ -45,12 +50,19 @@ struct ScreenshotBillParser {
         "可用额度", "信用额度", "固定额度", "临时额度", "当前余额", "账户余额", "余额",
         "总资产", "总负债", "积分", "账单总额", "本月支出", "本月收入", "总支出", "总收入",
         "支出¥", "支出￥", "支出:", "支出：", "收入¥", "收入￥", "收入:", "收入：",
-        "应还金额", "最低还款", "剩余应还", "本期应还", "已出账单", "未出账单", "合计", "共支出",
-        "还款", "自动还款", "还信用卡"
+        "应还金额", "最低还款", "剩余应还", "本期应还", "已出账单", "未出账单", "合计", "共支出"
+    ]
+
+    private static let repaymentKeywords: [String] = [
+        "自动还款", "还信用卡", "还款入账", "约定还款", "跨行还款", "他行还款", "购汇还款", "还款"
     ]
 
     private static let refundKeywords: [String] = [
-        "退款", "退货", "返现", "冲正", "撤销", "转入"
+        "退款", "退货", "返现", "冲正", "撤销", "退回", "退税", "转入"
+    ]
+
+    private static let uiFillerTokens: [String] = [
+        "交易成功", "支付成功", "已入账", "已记账", "消费入账", "人民币", "CNY", "RMB", "银联消费", "网上支付"
     ]
 
     private struct VisualRow {
@@ -78,7 +90,7 @@ struct ScreenshotBillParser {
         let fullText = blocks.map(\.text).joined(separator: "\n")
         let defaultCardId = matchCard(in: fullText, cards: activeCards)?.id ?? validFallbackCardId
 
-        let rows = groupIntoVisualRows(blocks)
+        let rows = groupIntoVisualRows(blocks.filter { $0.midY <= 0.94 && $0.midY >= 0.05 })
         var drafts: [ParsedTransactionDraft] = []
         var currentSectionDate: Date? = nil
 
@@ -114,23 +126,39 @@ struct ScreenshotBillParser {
 
             var merchant = cleanMerchantText(from: rowText, amountToken: matched.rawToken)
             if merchant.isEmpty, index > 0 {
-                let prevText = rows[index - 1].combinedText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if extractAmount(from: prevText) == nil && !isNoiseRow(prevText) && extractDate(from: prevText, referenceDate: referenceDate, calendar: calendar) == nil {
+                let prevText = cleanMerchantText(from: rows[index - 1].combinedText, amountToken: "")
+                if extractAmount(from: rows[index - 1].combinedText) == nil
+                    && !isNoiseRow(rows[index - 1].combinedText)
+                    && extractDate(from: rows[index - 1].combinedText, referenceDate: referenceDate, calendar: calendar) == nil {
                     merchant = prevText
                 }
             }
-            if merchant.isEmpty {
-                merchant = matched.isRefund ? "退款记录" : "消费记录"
-            }
 
             let rowCardId = matchCard(in: rowText, cards: activeCards)?.id ?? defaultCardId
-            let isRefund = matched.isRefund || refundKeywords.contains(where: { rowText.contains($0) })
-            let category = guessCategory(for: merchant)
+            let combinedForType = "\(rowText) \(merchant)"
+            let txType: TransactionType
+            if repaymentKeywords.contains(where: { combinedForType.contains($0) }) {
+                txType = .repayment
+            } else if matched.isPositiveSign || refundKeywords.contains(where: { combinedForType.contains($0) }) {
+                txType = .refund
+            } else {
+                txType = .expense
+            }
+
+            if merchant.isEmpty {
+                switch txType {
+                case .repayment: merchant = "信用卡还款"
+                case .refund: merchant = "退款记录"
+                case .expense: merchant = "消费记录"
+                }
+            }
+
+            let category = txType == .repayment ? .billSummary : guessCategory(for: merchant)
             let isDuplicate = checkDuplicate(
                 cardId: rowCardId,
                 date: finalDate,
                 amount: matched.amount,
-                isRefund: isRefund,
+                transactionType: txType,
                 existingRecords: existingRecords,
                 priorDrafts: existingDrafts + drafts,
                 calendar: calendar
@@ -142,7 +170,7 @@ struct ScreenshotBillParser {
                     date: finalDate,
                     merchant: merchant,
                     category: category,
-                    isRefund: isRefund,
+                    transactionType: txType,
                     suggestedCardId: rowCardId,
                     isPossibleDuplicate: isDuplicate,
                     isSelected: !isDuplicate
@@ -193,7 +221,7 @@ struct ScreenshotBillParser {
 
     private struct AmountMatch {
         let amount: Decimal
-        let isRefund: Bool
+        let isPositiveSign: Bool
         let rawToken: String
     }
 
@@ -225,8 +253,8 @@ struct ScreenshotBillParser {
 
             let numStr = numStrRaw.replacingOccurrences(of: ",", with: "")
             guard let decimal = Decimal(string: numStr), decimal > 0 else { continue }
-            let isRefund = (sign == "+")
-            return AmountMatch(amount: decimal, isRefund: isRefund, rawToken: rawToken)
+            let isPositiveSign = (sign == "+")
+            return AmountMatch(amount: decimal, isPositiveSign: isPositiveSign, rawToken: rawToken)
         }
         return nil
     }
@@ -273,23 +301,38 @@ struct ScreenshotBillParser {
     }
 
     private static func cleanMerchantText(from rowText: String, amountToken: String) -> String {
-        var cleaned = rowText.replacingOccurrences(of: amountToken, with: "")
+        var cleaned = amountToken.isEmpty ? rowText : rowText.replacingOccurrences(of: amountToken, with: "")
+        for filler in uiFillerTokens {
+            cleaned = cleaned.replacingOccurrences(of: filler, with: "")
+        }
         let stripPatterns = [
             #"20\d{2}\s*[-/年]\s*\d{1,2}\s*[-/月]\s*\d{1,2}日?"#,
             #"\d{1,2}\s*[-/月]\s*\d{1,2}日?"#,
-            #"\d{1,2}:\d{2}(:\d{2})?"#
+            #"\d{1,2}:\d{2}(:\d{2})?"#,
+            #"[>›»|•·©®™°★☆●○■□▲△◆◇]+"#
         ]
         for p in stripPatterns {
             if let regex = try? NSRegularExpression(pattern: p) {
                 cleaned = regex.stringByReplacingMatches(
                     in: cleaned,
                     range: NSRange(cleaned.startIndex..., in: cleaned),
-                    withTemplate: ""
+                    withTemplate: " "
                 )
             }
         }
-        return cleaned
-            .replacingOccurrences(of: "  ", with: " ")
+        // Drop isolated 1-char ASCII/symbol OCR icon artifacts (keep Chinese characters & multi-char English words)
+        let tokens = cleaned
+            .split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+            .filter { token in
+                let trimmed = token.trimmingCharacters(in: .punctuationCharacters.union(.symbols))
+                guard !trimmed.isEmpty else { return false }
+                let hasChinese = trimmed.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
+                if hasChinese { return true }
+                return trimmed.count >= 2 && trimmed.unicodeScalars.contains { CharacterSet.alphanumerics.contains($0) }
+            }
+        return tokens
+            .joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     }
 
@@ -314,7 +357,7 @@ struct ScreenshotBillParser {
         cardId: UUID?,
         date: Date,
         amount: Decimal,
-        isRefund: Bool,
+        transactionType: TransactionType,
         existingRecords: [SpendingRecord],
         priorDrafts: [ParsedTransactionDraft],
         calendar: Calendar
@@ -322,19 +365,19 @@ struct ScreenshotBillParser {
         let targetCents = SpendingRecord.decimalToCents(amount)
         let matchesExisting = existingRecords.contains { rec in
             let sameAmount = rec.amountCents == targetCents
-            let sameRefund = rec.isRefund == isRefund
+            let sameType = rec.transactionType == transactionType
             let sameDay = calendar.isDate(rec.date, inSameDayAs: date)
             let sameCard = (cardId == nil) ? (rec.card == nil) : (rec.card?.id == cardId)
-            return sameAmount && sameRefund && sameDay && sameCard
+            return sameAmount && sameType && sameDay && sameCard
         }
         if matchesExisting { return true }
 
         return priorDrafts.contains { draft in
             let sameAmount = SpendingRecord.decimalToCents(draft.amount) == targetCents
-            let sameRefund = draft.isRefund == isRefund
+            let sameType = draft.transactionType == transactionType
             let sameDay = calendar.isDate(draft.date, inSameDayAs: date)
             let sameCard = draft.suggestedCardId == cardId
-            return sameAmount && sameRefund && sameDay && sameCard
+            return sameAmount && sameType && sameDay && sameCard
         }
     }
 }

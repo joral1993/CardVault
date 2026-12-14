@@ -166,7 +166,7 @@ struct CreditCardCycleEngine {
         let cycleEnd = clampedDate(year: startYear + 1, month: clampedStartMonth, day: 1, calendar: calendar)
 
         let completed = records
-            .filter { !$0.isRefund && $0.date >= cycleStart && $0.date < cycleEnd }
+            .filter { $0.transactionType == .expense && $0.date >= cycleStart && $0.date < cycleEnd }
             .reduce(0) { $0 + max(0, $1.swipeCount) }
 
         return (completed, max(1, targetSwipes))
