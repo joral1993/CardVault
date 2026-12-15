@@ -90,7 +90,7 @@ final class VaultStore: ObservableObject {
         VaultStore(storageURL: nil)
     }
 
-    static func defaultStorageURL() -> URL {
+    nonisolated static func defaultStorageURL() -> URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return docs.appendingPathComponent("cardvault_store.json")
