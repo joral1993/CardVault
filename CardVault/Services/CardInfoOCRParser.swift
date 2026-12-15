@@ -152,8 +152,8 @@ struct CardInfoOCRParser {
 
     private static func extractMaskedTail(from text: String) -> String? {
         let patterns = [
-            #"(?:尾号|信用卡|储蓄卡|借记卡)\s*[\(（]?\s*(\d{4})\s*[\)）]?"#,
-            #"(?:\*{2,}|•{2,})\s*(\d{4})(?!\d)"#
+            #"(?:\*{2,}|•{2,})[ \t]*(\d{4})(?!\d)"#,
+            #"(?:尾号|信用卡|储蓄卡|借记卡)[ \t]*[\(（]?[ \t]*(\d{4})[ \t]*[\)）]?(?!\d)"#
         ]
         for p in patterns {
             if let regex = try? NSRegularExpression(pattern: p),
