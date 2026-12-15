@@ -107,7 +107,9 @@ struct CardFormView: View {
                             ForEach(BankPresets.all) { preset in
                                 Button {
                                     themePresetId = preset.id
-                                    if bankName.isEmpty && !["obsidian", "champagne", "midnight"].contains(preset.id) {
+                                    let isGenericTheme = ["obsidian", "champagne", "midnight"].contains(preset.id)
+                                    let isPresetBankName = BankPresets.all.contains { $0.bankName == bankName }
+                                    if !isGenericTheme && (bankName.isEmpty || isPresetBankName) {
                                         bankName = preset.bankName
                                     }
                                 } label: {
