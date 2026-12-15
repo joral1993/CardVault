@@ -34,6 +34,9 @@ struct CardFormView: View {
 
     @State private var themePresetId = "cmb"
     @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var scanCardPhotoItem: PhotosPickerItem?
+    @State private var isScanningCard = false
+    @State private var scanSummaryText: String?
     @State private var customImage: UIImage?
     @State private var isVerticalFace = false
     @State private var displayVerticalAsHorizontal = false
@@ -74,6 +77,32 @@ struct CardFormView: View {
                     }
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                     .listRowBackground(Color.clear)
+                }
+
+                Section {
+                    PhotosPicker(selection: $scanCardPhotoItem, matching: .images) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "creditcard.viewfinder")
+                                .font(.title3)
+                                .foregroundStyle(Color.accentColor)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("识图自动填卡（实体卡照片 / 云闪付・银行截图）")
+                                    .font(.subheadline.bold())
+                                Text("纯本地离线 OCR，识别后可任意修改再保存")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if isScanningCard {
+                                ProgressView()
+                            }
+                        }
+                    }
+                    if let scanSummaryText {
+                        Text(scanSummaryText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Section("卡面外观") {
@@ -274,11 +303,61 @@ struct CardFormView: View {
                     didModifyImage = true
                 }
             }
+            .onChange(of: scanCardPhotoItem) { _, newItem in
+                guard let newItem else { return }
+                Task { await scanCardFromPhoto(newItem) }
+            }
             .alert("保存失败", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
                 Button("好", role: .cancel) {}
             } message: {
                 Text(errorMessage ?? "")
             }
+        }
+    }
+
+    @MainActor
+    private func scanCardFromPhoto(_ item: PhotosPickerItem) async {
+        isScanningCard = true
+        scanSummaryText = nil
+        defer { isScanningCard = false }
+
+        guard let data = try? await item.loadTransferable(type: Data.self),
+              let img = UIImage(data: data) else {
+            scanSummaryText = "无法读取所选图片"
+            return
+        }
+
+        do {
+            let blocks = try await VisionOCRService.recognizeTextBlocks(from: img)
+            let draft = CardInfoOCRParser.parse(blocks: blocks)
+
+            if let b = draft.bankName { bankName = b }
+            if let p = draft.themePresetId { themePresetId = p }
+            if let t = draft.cardType { cardType = t }
+            if let n = draft.network { network = n }
+            if let full = draft.fullCardNumber {
+                if secretsUnlocked {
+                    fullCardNumber = full
+                }
+                lastFourDigits = String(full.suffix(4))
+            } else if let tail = draft.lastFourDigits {
+                lastFourDigits = tail
+            }
+            if let exp = draft.expiryDisplay { expiryDisplay = exp }
+            if let limit = draft.creditLimit { creditLimitText = "\(limit)" }
+            if let bDay = draft.billingDay {
+                hasBillingCycle = true
+                billingDay = bDay
+            }
+            if let dDay = draft.dueDay {
+                hasBillingCycle = true
+                dueModeIsAfterBilling = false
+                dueDay = dDay
+            }
+
+            scanSummaryText = draft.recognizedFieldSummary
+        } catch {
+            scanSummaryText = "识别失败：\(error.localizedDescription)"
         }
     }
 
