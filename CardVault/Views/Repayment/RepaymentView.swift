@@ -1,11 +1,39 @@
 import SwiftData
 import SwiftUI
 
+enum ReminderTabMode: String, CaseIterable, Identifiable {
+    case perks = "羊毛与提醒"
+    case repayment = "还款与免息"
+
+    var id: String { rawValue }
+}
+
 struct RepaymentView: View {
+    @Environment(\.modelContext) private var modelContext
     @Query private var allCards: [BankCard]
+    @Query private var allRecords: [SpendingRecord]
+    @Query(sort: [SortDescriptor(\CardReminder.createdAt, order: .reverse)])
+    private var allReminders: [CardReminder]
+
+    @State private var mode: ReminderTabMode = .perks
+    @State private var showingNewReminder = false
+    @State private var editingReminder: CardReminder?
 
     private var activeCreditCards: [BankCard] {
         allCards.filter { !$0.isArchived && $0.cardType == .credit }
+    }
+
+    private var recommendedPerks: [RecommendedPerk] {
+        PerkRecommendationEngine.recommendedTemplates(for: allCards)
+    }
+
+    private var addedTemplateIds: Set<String> {
+        Set(allReminders.compactMap(\.templateId))
+    }
+
+    private var currentMonthInterval: DateInterval {
+        let comps = Calendar.current.dateComponents([.year, .month], from: Date())
+        return SpendingStatsEngine.monthInterval(year: comps.year ?? 2026, month: comps.month ?? 1)
     }
 
     private var interestFreeRanking: [(card: BankCard, days: Int)] {
@@ -51,110 +79,370 @@ struct RepaymentView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if activeCreditCards.isEmpty {
-                    ContentUnavailableView(
-                        "暂无信用卡",
-                        systemImage: "calendar.badge.clock",
-                        description: Text("添加信用卡并填写账单日与还款日后，这里会自动计算今日最长免息期、还款倒计时和年费刷免进度。")
-                    )
+            VStack(spacing: 0) {
+                Picker("模式", selection: $mode) {
+                    ForEach(ReminderTabMode.allCases) { m in
+                        Text(m.rawValue).tag(m)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+
+                if mode == .perks {
+                    perksAndRemindersList
                 } else {
-                    Section("今日刷哪张最划算（免息期排行）") {
-                        if interestFreeRanking.isEmpty {
-                            Text("请为信用卡设置账单日与还款日以计算免息期。")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            ForEach(Array(interestFreeRanking.enumerated()), id: \.element.card.id) { index, item in
-                                NavigationLink {
-                                    CardDetailView(card: item.card)
-                                } label: {
-                                    HStack {
-                                        Text("\(index + 1)")
-                                            .font(.caption.bold())
-                                            .frame(width: 24, height: 24)
-                                            .background(index == 0 ? Color.green.opacity(0.2) : Color.secondary.opacity(0.15), in: Circle())
-                                            .foregroundStyle(index == 0 ? .green : .secondary)
-
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(item.card.displayTitle).font(.subheadline.bold())
-                                            Text("尾号 \(item.card.lastFourDigits) · 每月 \(item.card.billingDay ?? 1) 日出账")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-
-                                        Spacer()
-
-                                        Text("\(item.days) 天")
-                                            .font(.headline.monospacedDigit())
-                                            .foregroundStyle(index == 0 ? .green : .primary)
-                                    }
-                                }
-                            }
+                    repaymentAndInterestFreeList
+                }
+            }
+            .navigationTitle(mode.rawValue)
+            .toolbar {
+                if mode == .perks {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showingNewReminder = true
+                        } label: {
+                            Image(systemName: "plus")
                         }
                     }
+                }
+            }
+            .sheet(isPresented: $showingNewReminder) {
+                ReminderFormSheet()
+            }
+            .sheet(item: $editingReminder) { item in
+                ReminderFormSheet(editingReminder: item)
+            }
+        }
+    }
 
-                    Section("近期还款倒计时") {
-                        if upcomingDues.isEmpty {
-                            Text("暂未配置还款日。")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            ForEach(upcomingDues, id: \.card.id) { item in
-                                NavigationLink {
-                                    CardDetailView(card: item.card)
-                                } label: {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(item.card.displayTitle).font(.subheadline.bold())
-                                            Text("还款日：\(item.dueDate.formatted(date: .abbreviated, time: .omitted))")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                        Text(item.daysLeft == 0 ? "今天到期" : "\(item.daysLeft) 天后")
-                                            .font(.subheadline.bold())
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 4)
-                                            .background(
-                                                (item.daysLeft <= 3 ? Color.red : Color.blue).opacity(0.15),
-                                                in: Capsule()
-                                            )
-                                            .foregroundStyle(item.daysLeft <= 3 ? .red : .blue)
-                                    }
+    private var perksAndRemindersList: some View {
+        List {
+            Section {
+                if allReminders.isEmpty {
+                    Text("还没有添加提醒。点下方为你持有的卡片推荐的羊毛一键加入，或点右上角 + 新建自定义周期提醒。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 4)
+                } else {
+                    ForEach(allReminders) { item in
+                        reminderRow(item)
+                    }
+                    .onDelete { offsets in
+                        for idx in offsets {
+                            modelContext.delete(allReminders[idx])
+                        }
+                        try? modelContext.save()
+                        let latest = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? []
+                        Task { await RepaymentNotificationService.reschedulePerkReminders(latest) }
+                    }
+                }
+            } header: {
+                Text("我的提醒与权益打卡（\(allReminders.count)）")
+            }
+
+            Section {
+                if recommendedPerks.isEmpty {
+                    Text("在「卡册」中添加银行卡后，这里会自动根据你持有的银行与卡组织推荐对应的常驻羊毛模板。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(recommendedPerks) { rec in
+                        let isAdded = addedTemplateIds.contains(rec.id)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .top) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(rec.template.title)
+                                        .font(.subheadline.bold())
+                                    Text(rec.matchReason)
+                                        .font(.caption2.bold())
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.accentColor.opacity(0.14), in: Capsule())
+                                        .foregroundStyle(Color.accentColor)
                                 }
+                                Spacer()
+                                Button {
+                                    Task { await addRecommendedPerk(rec) }
+                                } label: {
+                                    Text(isAdded ? "已加入" : "+ 加入提醒")
+                                        .font(.caption.bold())
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(isAdded ? .secondary : .accentColor)
+                                .disabled(isAdded)
+                            }
+                            Text(rec.template.detail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            } header: {
+                Text("为你持有的卡片智能推荐（\(recommendedPerks.count)）")
+            } footer: {
+                Text("仅根据你卡册中未归档的银行与卡组织本地匹配，零联网、保护隐私。")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func reminderRow(_ item: CardReminder) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                Button {
+                    editingReminder = item
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(item.title)
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.primary)
+                            if !item.bankName.isEmpty {
+                                Text(item.bankName)
+                                    .font(.caption2)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Color.secondary.opacity(0.15), in: Capsule())
+                                    .foregroundStyle(.secondary)
                             }
                         }
+                        Text(item.scheduleDescription)
+                            .font(.caption)
+                            .foregroundStyle(item.isEnabled ? Color.accentColor : .secondary)
                     }
+                }
+                .buttonStyle(.plain)
 
-                    if !annualFeeCards.isEmpty {
-                        Section("免年费刷卡进度") {
-                            ForEach(annualFeeCards, id: \.card.id) { item in
-                                NavigationLink {
-                                    CardDetailView(card: item.card)
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        HStack {
-                                            Text(item.card.displayTitle).font(.subheadline.bold())
-                                            Spacer()
-                                            Text("\(item.completed) / \(item.target) 笔")
-                                                .font(.caption.bold())
-                                                .foregroundStyle(item.completed >= item.target ? .green : .secondary)
-                                        }
-                                        ProgressView(
-                                            value: Double(min(item.completed, item.target)),
-                                            total: Double(item.target)
-                                        )
-                                        .tint(item.completed >= item.target ? .green : .accentColor)
+                Spacer()
+
+                Toggle("", isOn: Binding(
+                    get: { item.isEnabled },
+                    set: { newValue in
+                        item.isEnabled = newValue
+                        try? modelContext.save()
+                        Task {
+                            if newValue {
+                                _ = await RepaymentNotificationService.requestAuthorization()
+                            }
+                            let latest = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? allReminders
+                            await RepaymentNotificationService.reschedulePerkReminders(latest)
+                        }
+                    }
+                ))
+                .labelsHidden()
+            }
+
+            if !item.detail.isEmpty {
+                Text(item.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if item.targetCount > 0 {
+                HStack {
+                    Text("权益打卡：\(item.completedCount) / \(item.targetCount) 次")
+                        .font(.caption.bold())
+                        .foregroundStyle(item.completedCount >= item.targetCount ? .green : .primary)
+                    Spacer()
+                    Button {
+                        if item.completedCount > 0 {
+                            item.completedCount -= 1
+                            try? modelContext.save()
+                        }
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+
+                    Button {
+                        if item.completedCount < item.targetCount {
+                            item.completedCount += 1
+                            try? modelContext.save()
+                        }
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+                }
+                ProgressView(value: Double(min(item.completedCount, item.targetCount)), total: Double(item.targetCount))
+                    .tint(item.completedCount >= item.targetCount ? .green : .accentColor)
+            }
+
+            if let targetSpend = item.spendingTargetAmount, targetSpend > 0 {
+                let currentSpend = monthlySpendForReminder(item)
+                let progress = min(
+                    NSDecimalNumber(decimal: currentSpend).doubleValue,
+                    NSDecimalNumber(decimal: targetSpend).doubleValue
+                )
+                let totalDouble = NSDecimalNumber(decimal: targetSpend).doubleValue
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("本月消费达标")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(CurrencyFormatter.rmb(currentSpend)) / \(CurrencyFormatter.rmb(targetSpend))")
+                            .font(.caption.monospacedDigit().bold())
+                            .foregroundStyle(currentSpend >= targetSpend ? .green : .primary)
+                    }
+                    ProgressView(value: max(0, progress), total: max(1, totalDouble))
+                        .tint(currentSpend >= targetSpend ? .green : .orange)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func monthlySpendForReminder(_ item: CardReminder) -> Decimal {
+        let interval = currentMonthInterval
+        return allRecords
+            .filter { rec in
+                guard rec.date >= interval.start && rec.date < interval.end else { return false }
+                if let cardId = item.cardId {
+                    return rec.card?.id == cardId
+                }
+                if !item.bankName.isEmpty {
+                    return rec.card?.bankName == item.bankName
+                }
+                return true
+            }
+            .reduce(Decimal.zero) { $0 + $1.expenseAmount }
+    }
+
+    @MainActor
+    private func addRecommendedPerk(_ rec: RecommendedPerk) async {
+        _ = await RepaymentNotificationService.requestAuthorization()
+        let t = rec.template
+        let newItem = CardReminder(
+            title: t.title,
+            detail: t.detail,
+            bankName: rec.suggestedBankName.isEmpty ? t.bankTag : rec.suggestedBankName,
+            cardId: rec.suggestedCardId,
+            scheduleType: t.scheduleType,
+            weekday: t.weekday,
+            dayOfMonth: t.dayOfMonth,
+            monthOfYear: t.monthOfYear,
+            hour: t.hour,
+            minute: t.minute,
+            isEnabled: true,
+            targetCount: t.defaultTargetCount,
+            completedCount: 0,
+            spendingTargetAmount: t.defaultSpendingTarget,
+            templateId: t.id
+        )
+        modelContext.insert(newItem)
+        try? modelContext.save()
+        let latest = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? allReminders
+        await RepaymentNotificationService.reschedulePerkReminders(latest)
+    }
+
+    private var repaymentAndInterestFreeList: some View {
+        List {
+            if activeCreditCards.isEmpty {
+                ContentUnavailableView(
+                    "暂无信用卡",
+                    systemImage: "calendar.badge.clock",
+                    description: Text("添加信用卡并填写账单日与还款日后，这里会自动计算今日最长免息期、还款倒计时和年费刷免进度。")
+                )
+            } else {
+                Section("今日刷哪张最划算（免息期排行）") {
+                    if interestFreeRanking.isEmpty {
+                        Text("请为信用卡设置账单日与还款日以计算免息期。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(Array(interestFreeRanking.enumerated()), id: \.element.card.id) { index, item in
+                            NavigationLink {
+                                CardDetailView(card: item.card)
+                            } label: {
+                                HStack {
+                                    Text("\(index + 1)")
+                                        .font(.caption.bold())
+                                        .frame(width: 24, height: 24)
+                                        .background(index == 0 ? Color.green.opacity(0.2) : Color.secondary.opacity(0.15), in: Circle())
+                                        .foregroundStyle(index == 0 ? .green : .secondary)
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.card.displayTitle).font(.subheadline.bold())
+                                        Text("尾号 \(item.card.lastFourDigits) · 每月 \(item.card.billingDay ?? 1) 日出账")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
                                     }
-                                    .padding(.vertical, 2)
+
+                                    Spacer()
+
+                                    Text("\(item.days) 天")
+                                        .font(.headline.monospacedDigit())
+                                        .foregroundStyle(index == 0 ? .green : .primary)
                                 }
                             }
                         }
                     }
                 }
+
+                Section("近期还款倒计时") {
+                    if upcomingDues.isEmpty {
+                        Text("暂未配置还款日。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(upcomingDues, id: \.card.id) { item in
+                            NavigationLink {
+                                CardDetailView(card: item.card)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.card.displayTitle).font(.subheadline.bold())
+                                        Text("还款日：\(item.dueDate.formatted(date: .abbreviated, time: .omitted))")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text(item.daysLeft == 0 ? "今天到期" : "\(item.daysLeft) 天后")
+                                        .font(.subheadline.bold())
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(
+                                            (item.daysLeft <= 3 ? Color.red : Color.blue).opacity(0.15),
+                                            in: Capsule()
+                                        )
+                                        .foregroundStyle(item.daysLeft <= 3 ? .red : .blue)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if !annualFeeCards.isEmpty {
+                    Section("免年费刷卡进度") {
+                        ForEach(annualFeeCards, id: \.card.id) { item in
+                            NavigationLink {
+                                CardDetailView(card: item.card)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Text(item.card.displayTitle).font(.subheadline.bold())
+                                        Spacer()
+                                        Text("\(item.completed) / \(item.target) 笔")
+                                            .font(.caption.bold())
+                                            .foregroundStyle(item.completed >= item.target ? .green : .secondary)
+                                    }
+                                    ProgressView(
+                                        value: Double(min(item.completed, item.target)),
+                                        total: Double(item.target)
+                                    )
+                                    .tint(item.completed >= item.target ? .green : .accentColor)
+                                }
+                                .padding(.vertical, 2)
+                            }
+                        }
+                    }
+                }
             }
-            .navigationTitle("还款与免息")
         }
     }
 }

@@ -23,7 +23,7 @@ struct RootTabView: View {
 
                 RepaymentView()
                     .tabItem {
-                        Label("还款与免息", systemImage: "calendar.badge.clock")
+                        Label("提醒与羊毛", systemImage: "bell.badge.fill")
                     }
 
                 SettingsView()

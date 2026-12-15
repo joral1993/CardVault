@@ -7,6 +7,6 @@ struct CardVaultApp: App {
         WindowGroup {
             RootTabView()
         }
-        .modelContainer(for: [BankCard.self, SpendingRecord.self])
+        .modelContainer(for: [BankCard.self, SpendingRecord.self, CardReminder.self])
     }
 }

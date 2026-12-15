@@ -347,3 +347,112 @@ final class SpendingRecord {
         transactionType == .expense ? amount : -amount
     }
 }
+
+enum ReminderScheduleType: String, Codable, CaseIterable, Identifiable {
+    case weekly
+    case monthly
+    case yearly
+    case once
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .weekly: return "每周"
+        case .monthly: return "每月"
+        case .yearly: return "每年"
+        case .once: return "单次"
+        }
+    }
+}
+
+@Model
+final class CardReminder {
+    @Attribute(.unique) var id: UUID
+    var title: String
+    var detail: String
+    var bankName: String
+    var cardId: UUID?
+    var scheduleTypeRaw: String
+    var weekday: Int
+    var dayOfMonth: Int
+    var monthOfYear: Int
+    var onceDate: Date?
+    var hour: Int
+    var minute: Int
+    var isEnabled: Bool
+    var targetCount: Int
+    var completedCount: Int
+    var spendingTargetCents: Int64?
+    var templateId: String?
+    var createdAt: Date
+
+    init(
+        id: UUID = UUID(),
+        title: String,
+        detail: String = "",
+        bankName: String = "",
+        cardId: UUID? = nil,
+        scheduleType: ReminderScheduleType = .monthly,
+        weekday: Int = 6,
+        dayOfMonth: Int = 1,
+        monthOfYear: Int = 1,
+        onceDate: Date? = nil,
+        hour: Int = 9,
+        minute: Int = 58,
+        isEnabled: Bool = true,
+        targetCount: Int = 0,
+        completedCount: Int = 0,
+        spendingTargetAmount: Decimal? = nil,
+        templateId: String? = nil,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.title = title
+        self.detail = detail
+        self.bankName = bankName
+        self.cardId = cardId
+        self.scheduleTypeRaw = scheduleType.rawValue
+        self.weekday = min(max(weekday, 1), 7)
+        self.dayOfMonth = min(max(dayOfMonth, 1), 28)
+        self.monthOfYear = min(max(monthOfYear, 1), 12)
+        self.onceDate = onceDate
+        self.hour = min(max(hour, 0), 23)
+        self.minute = min(max(minute, 0), 59)
+        self.isEnabled = isEnabled
+        self.targetCount = max(0, targetCount)
+        self.completedCount = max(0, completedCount)
+        self.spendingTargetCents = spendingTargetAmount.map { SpendingRecord.decimalToCents($0) }
+        self.templateId = templateId
+        self.createdAt = createdAt
+    }
+
+    var scheduleType: ReminderScheduleType {
+        get { ReminderScheduleType(rawValue: scheduleTypeRaw) ?? .monthly }
+        set { scheduleTypeRaw = newValue.rawValue }
+    }
+
+    var spendingTargetAmount: Decimal? {
+        get { spendingTargetCents.map { Decimal($0) / 100 } }
+        set { spendingTargetCents = newValue.map { SpendingRecord.decimalToCents($0) } }
+    }
+
+    var scheduleDescription: String {
+        let timeText = String(format: "%02d:%02d", hour, minute)
+        switch scheduleType {
+        case .weekly:
+            let names = ["", "周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+            let dayName = (1...7).contains(weekday) ? names[weekday] : "周五"
+            return "每\(dayName) \(timeText)"
+        case .monthly:
+            return "每月 \(dayOfMonth) 日 \(timeText)"
+        case .yearly:
+            return "每年 \(monthOfYear)月\(dayOfMonth)日 \(timeText)"
+        case .once:
+            if let onceDate {
+                return "\(onceDate.formatted(date: .abbreviated, time: .omitted)) \(timeText)"
+            }
+            return "单次提醒 \(timeText)"
+        }
+    }
+}

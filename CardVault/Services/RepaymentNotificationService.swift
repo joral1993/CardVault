@@ -3,6 +3,57 @@ import UserNotifications
 
 final class RepaymentNotificationService {
     private static let idPrefix = "cardvault.repayment."
+    private static let perkPrefix = "cardvault.perk."
+
+    static func reschedulePerkReminders(_ reminders: [CardReminder]) async {
+        let center = UNUserNotificationCenter.current()
+        let pending = await center.pendingNotificationRequests()
+        let oldIds = pending.map(\.identifier).filter { $0.hasPrefix(perkPrefix) }
+        if !oldIds.isEmpty {
+            center.removePendingNotificationRequests(withIdentifiers: oldIds)
+        }
+
+        let calendar = Calendar.current
+        for item in reminders where item.isEnabled {
+            var comps = DateComponents()
+            comps.hour = item.hour
+            comps.minute = item.minute
+
+            let repeats: Bool
+            switch item.scheduleType {
+            case .weekly:
+                comps.weekday = item.weekday
+                repeats = true
+            case .monthly:
+                comps.day = item.dayOfMonth
+                repeats = true
+            case .yearly:
+                comps.month = item.monthOfYear
+                comps.day = item.dayOfMonth
+                repeats = true
+            case .once:
+                guard let onceDate = item.onceDate else { continue }
+                let d = calendar.dateComponents([.year, .month, .day], from: onceDate)
+                comps.year = d.year
+                comps.month = d.month
+                comps.day = d.day
+                repeats = false
+            }
+
+            let content = UNMutableNotificationContent()
+            content.title = item.bankName.isEmpty ? "卡册羊毛提醒" : "\(item.bankName) · 活动提醒"
+            content.body = item.detail.isEmpty ? item.title : "\(item.title)：\(item.detail)"
+            content.sound = .default
+
+            let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: repeats)
+            let req = UNNotificationRequest(
+                identifier: "\(perkPrefix)\(item.id.uuidString)",
+                content: content,
+                trigger: trigger
+            )
+            try? await center.add(req)
+        }
+    }
 
     static func requestAuthorization() async -> Bool {
         do {
