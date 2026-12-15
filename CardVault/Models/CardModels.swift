@@ -351,6 +351,29 @@ final class SpendingRecord: Identifiable, Hashable {
         transactionType == .expense ? amount : -amount
     }
 
+    /// Default display ordering:
+    /// 1. Newly imported/added records (`sortOrder == nil`) appear above previously manually reordered ones.
+    /// 2. Manually reordered records follow ascending `sortOrder`.
+    /// 3. Otherwise sorted by `date` descending (newest first), then `createdAt` descending (most recently imported first).
+    static func compareDisplayOrder(_ lhs: SpendingRecord, _ rhs: SpendingRecord) -> Bool {
+        switch (lhs.sortOrder, rhs.sortOrder) {
+        case let (lo?, ro?) where lo != ro:
+            return lo < ro
+        case (nil, .some):
+            return true
+        case (.some, nil):
+            return false
+        default:
+            if lhs.date != rhs.date {
+                return lhs.date > rhs.date
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return lhs.createdAt > rhs.createdAt
+            }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+    }
+
     static func == (lhs: SpendingRecord, rhs: SpendingRecord) -> Bool {
         lhs.id == rhs.id
     }

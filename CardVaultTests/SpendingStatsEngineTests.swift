@@ -57,4 +57,24 @@ final class SpendingStatsEngineTests: XCTestCase {
         XCTAssertEqual(trend[3].month, 10)
         XCTAssertEqual(trend[3].totalAmount, 150)
     }
+
+    func testRecordDisplayOrderingDefaultsToDateDescAndPlacesNewlyImportedOnTop() {
+        let card = BankCard(bankName: "工商银行", cardName: "苏州中心联名卡", lastFourDigits: "8648")
+        let t1 = Date(timeIntervalSince1970: 1_700_000_000)
+        let t2 = Date(timeIntervalSince1970: 1_700_000_100)
+
+        let olderDate = SpendingRecord(card: card, amount: 10, date: date(2026, 12, 1), merchant: "旧日期", createdAt: t1)
+        let sameDayOldImport = SpendingRecord(card: card, amount: 20, date: date(2026, 12, 4), merchant: "同日旧导入", createdAt: t1)
+        let sameDayNewImport = SpendingRecord(card: card, amount: 30, date: date(2026, 12, 4), merchant: "同日新导入", createdAt: t2)
+
+        let defaultSorted = [olderDate, sameDayOldImport, sameDayNewImport].sorted(by: SpendingRecord.compareDisplayOrder)
+        XCTAssertEqual(defaultSorted.map(\.merchant), ["同日新导入", "同日旧导入", "旧日期"])
+
+        // When previous records had manual sortOrder, newly imported records (sortOrder == nil) appear at the top
+        olderDate.sortOrder = 0
+        sameDayOldImport.sortOrder = 1
+        sameDayNewImport.sortOrder = nil
+        let afterManualSorted = [olderDate, sameDayOldImport, sameDayNewImport].sorted(by: SpendingRecord.compareDisplayOrder)
+        XCTAssertEqual(afterManualSorted.map(\.merchant), ["同日新导入", "旧日期", "同日旧导入"])
+    }
 }

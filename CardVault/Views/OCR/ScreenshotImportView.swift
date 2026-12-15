@@ -199,7 +199,11 @@ struct ScreenshotImportView: View {
         let validDefault = (defaultCard?.isArchived == false) ? defaultCard : nil
         let fallbackCard = (globalCardId.flatMap { cardMap[$0] }) ?? validDefault ?? activeCards.first
 
-        for draft in drafts where draft.isSelected && draft.amount > 0 {
+        let selectedDrafts = drafts.filter { $0.isSelected && $0.amount > 0 }
+        let batchNow = Date()
+        let total = selectedDrafts.count
+
+        for (index, draft) in selectedDrafts.enumerated() {
             guard let targetCard = draft.suggestedCardId.flatMap({ cardMap[$0] }) ?? fallbackCard else { continue }
             let record = SpendingRecord(
                 card: targetCard,
@@ -210,7 +214,8 @@ struct ScreenshotImportView: View {
                 entrySource: .screenshotOCR,
                 transactionType: draft.transactionType,
                 swipeCount: draft.transactionType == .expense ? 1 : 0,
-                isRefund: draft.transactionType == .refund
+                isRefund: draft.transactionType == .refund,
+                createdAt: batchNow.addingTimeInterval(TimeInterval(total - index) * 0.001)
             )
             store.addRecord(record, to: targetCard)
         }
