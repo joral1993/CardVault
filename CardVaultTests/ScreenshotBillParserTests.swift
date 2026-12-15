@@ -233,4 +233,61 @@ final class ScreenshotBillParserTests: XCTestCase {
         XCTAssertEqual(drafts.count, 1)
         XCTAssertEqual(drafts[0].suggestedCardId, card1.id)
     }
+
+    @MainActor
+    func testParsesICBCThreeLineBillFormatWithoutRowShift() throws {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
+        let context = container.mainContext
+
+        let icbc = BankCard(bankName: "工商银行", cardName: "苏州中心联名卡", lastFourDigits: "8648", themePresetId: "icbc")
+        context.insert(icbc)
+        try context.save()
+
+        let blocks: [OCRTextBlock] = [
+            OCRTextBlock(text: "账单查询", minX: 0.42, midY: 0.91),
+            // Item 1
+            OCRTextBlock(text: "2026-12-04", minX: 0.08, midY: 0.85),
+            OCRTextBlock(text: "-70.00", minX: 0.78, midY: 0.85),
+            OCRTextBlock(text: "尾号8648", minX: 0.08, midY: 0.82),
+            OCRTextBlock(text: "人民币", minX: 0.82, midY: 0.82),
+            OCRTextBlock(text: "美团支付-美团特约商户", minX: 0.08, midY: 0.79),
+            OCRTextBlock(text: "消费", minX: 0.85, midY: 0.79),
+            // Item 2
+            OCRTextBlock(text: "2026-12-04", minX: 0.08, midY: 0.72),
+            OCRTextBlock(text: "+25.00", minX: 0.78, midY: 0.72),
+            OCRTextBlock(text: "尾号8648", minX: 0.08, midY: 0.69),
+            OCRTextBlock(text: "人民币", minX: 0.82, midY: 0.69),
+            OCRTextBlock(text: "刷卡金入账-11月消费达...", minX: 0.08, midY: 0.66),
+            OCRTextBlock(text: "刷卡金", minX: 0.82, midY: 0.66),
+            // Item 3
+            OCRTextBlock(text: "2026-12-04", minX: 0.08, midY: 0.59),
+            OCRTextBlock(text: "-471.08", minX: 0.76, midY: 0.59),
+            OCRTextBlock(text: "尾号8648", minX: 0.08, midY: 0.56),
+            OCRTextBlock(text: "人民币", minX: 0.82, midY: 0.56),
+            OCRTextBlock(text: "上海秋实企业管理有限公司", minX: 0.08, midY: 0.53),
+            OCRTextBlock(text: "跨行消费", minX: 0.80, midY: 0.53)
+        ]
+
+        let drafts = ScreenshotBillParser.parse(
+            blocks: blocks,
+            cards: [icbc],
+            existingRecords: [],
+            referenceDate: date(2026, 12, 15),
+            calendar: calendar
+        )
+
+        XCTAssertEqual(drafts.count, 3)
+        XCTAssertEqual(drafts[0].merchant, "美团支付-美团特约商户")
+        XCTAssertEqual(drafts[0].amount, Decimal(70))
+        XCTAssertEqual(drafts[0].transactionType, .expense)
+
+        XCTAssertEqual(drafts[1].merchant, "刷卡金入账-11月消费达")
+        XCTAssertEqual(drafts[1].amount, Decimal(25))
+        XCTAssertEqual(drafts[1].transactionType, .income)
+
+        XCTAssertEqual(drafts[2].merchant, "上海秋实企业管理有限公司")
+        XCTAssertEqual(drafts[2].amount, Decimal(string: "471.08")!)
+        XCTAssertEqual(drafts[2].transactionType, .expense)
+    }
 }

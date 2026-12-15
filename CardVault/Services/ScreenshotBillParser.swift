@@ -67,7 +67,12 @@ struct ScreenshotBillParser {
     ]
 
     private static let uiFillerTokens: [String] = [
-        "交易成功", "支付成功", "已入账", "已记账", "消费入账", "人民币", "CNY", "RMB", "银联消费", "网上支付"
+        "交易成功", "支付成功", "已入账", "已记账", "消费入账", "人民币", "CNY", "RMB",
+        "银联消费", "网上支付", "跨行消费", "刷卡金", "账单查询", "收支明细", "消费", "转账"
+    ]
+
+    private static let pageHeaderNoise: Set<String> = [
+        "账单查询", "收支", "收支明细", "账单明细", "交易明细", "分期还款", "立即还款", "筛选"
     ]
 
     private struct VisualRow {
@@ -178,32 +183,63 @@ struct ScreenshotBillParser {
                 // Likely a two-column summary header row (e.g. "3,830.00   118.00"), not a transaction
                 continue
             }
+
+            // Format A (ICBC / 3-line bill): date + amount share Row 1, card tail on Row 2, merchant on Row 3 BELOW.
+            // Format B (ABC / 2-line bill): merchant is on/ABOVE amount row, card tail + time BELOW.
+            var extraContextForType = nextRowTextForCard
             if merchant.isEmpty {
-                // Search up to 2 nearby rows above (within 0.08 vertical distance) for the true merchant title
-                let currentY = rows[index].midY
-                for back in 1...2 {
-                    let prevIdx = index - back
-                    guard prevIdx >= 0 else { break }
-                    let prevRow = rows[prevIdx]
-                    if abs(prevRow.midY - currentY) > 0.08 { break }
-                    let rawPrev = prevRow.combinedText
-                    if extractAmount(from: rawPrev) != nil { break }
-                    if isNoiseRow(rawPrev) { continue }
-                    if extractDate(from: rawPrev, yearMonthHint: currentYearMonth, referenceDate: referenceDate, calendar: calendar) != nil {
-                        continue
+                if rowDate != nil {
+                    // Search DOWNWARD first (up to 2 rows below, stopping at next amount or date row)
+                    for forward in 1...2 {
+                        let nextIdx = index + forward
+                        guard nextIdx < rows.count else { break }
+                        let nextRow = rows[nextIdx]
+                        if abs(rows[index].midY - nextRow.midY) > 0.11 { break }
+                        let rawNext = nextRow.combinedText
+                        if extractAmount(from: rawNext) != nil { break }
+                        if extractDate(from: rawNext, yearMonthHint: currentYearMonth, referenceDate: referenceDate, calendar: calendar) != nil {
+                            break
+                        }
+                        if isNoiseRow(rawNext) { continue }
+                        extraContextForType += " " + rawNext
+                        let cleanedNext = cleanMerchantText(from: rawNext, amountToken: "")
+                        if !cleanedNext.isEmpty && !isPureNumberToken(cleanedNext) && !pageHeaderNoise.contains(cleanedNext) {
+                            merchant = cleanedNext
+                            break
+                        }
                     }
-                    let cleanedPrev = cleanMerchantText(from: rawPrev, amountToken: "")
-                    if !cleanedPrev.isEmpty && !isPureNumberToken(cleanedPrev) {
-                        merchant = cleanedPrev
-                        break
+                }
+
+                // Fallback / Format B: search UPWARD (up to 2 rows above)
+                if merchant.isEmpty {
+                    let currentY = rows[index].midY
+                    for back in 1...2 {
+                        let prevIdx = index - back
+                        guard prevIdx >= 0 else { break }
+                        let prevRow = rows[prevIdx]
+                        if abs(prevRow.midY - currentY) > 0.08 { break }
+                        let rawPrev = prevRow.combinedText
+                        if extractAmount(from: rawPrev) != nil { break }
+                        if isNoiseRow(rawPrev) { continue }
+                        if extractDate(from: rawPrev, yearMonthHint: currentYearMonth, referenceDate: referenceDate, calendar: calendar) != nil {
+                            continue
+                        }
+                        let cleanedPrev = cleanMerchantText(from: rawPrev, amountToken: "")
+                        if !cleanedPrev.isEmpty && !isPureNumberToken(cleanedPrev) && !pageHeaderNoise.contains(cleanedPrev) {
+                            merchant = cleanedPrev
+                            break
+                        }
                     }
                 }
             }
 
-            let rowCardId = validForcedCardId ?? matchCard(in: "\(rowText) \(nextRowTextForCard)", cards: activeCards)?.id ?? defaultCardId
+            let rowCardId = validForcedCardId ?? matchCard(in: "\(rowText) \(extraContextForType)", cards: activeCards)?.id ?? defaultCardId
             let combinedForType = "\(rowText) \(merchant)"
             let txType: TransactionType
-            if repaymentKeywords.contains(where: { combinedForType.contains($0) }) {
+            if matched.isNegativeSign {
+                // Explicit minus sign is always an expense
+                txType = .expense
+            } else if repaymentKeywords.contains(where: { combinedForType.contains($0) }) {
                 txType = .repayment
             } else if refundKeywords.contains(where: { combinedForType.contains($0) }) {
                 txType = .refund
@@ -292,6 +328,7 @@ struct ScreenshotBillParser {
     private struct AmountMatch {
         let amount: Decimal
         let isPositiveSign: Bool
+        let isNegativeSign: Bool
         let rawToken: String
     }
 
@@ -324,7 +361,8 @@ struct ScreenshotBillParser {
             let numStr = numStrRaw.replacingOccurrences(of: ",", with: "")
             guard let decimal = Decimal(string: numStr), decimal > 0 else { continue }
             let isPositiveSign = (sign == "+" || sign == "＋")
-            return AmountMatch(amount: decimal, isPositiveSign: isPositiveSign, rawToken: rawToken)
+            let isNegativeSign = (!sign.isEmpty && !isPositiveSign)
+            return AmountMatch(amount: decimal, isPositiveSign: isPositiveSign, isNegativeSign: isNegativeSign, rawToken: rawToken)
         }
         return nil
     }

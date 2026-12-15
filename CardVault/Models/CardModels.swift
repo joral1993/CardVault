@@ -259,6 +259,7 @@ final class SpendingRecord {
     var categoryRaw: String
     var entrySourceRaw: String
     var transactionTypeRaw: String?
+    var sortOrder: Int?
     var swipeCount: Int
     var isRefund: Bool
     var notes: String
@@ -273,6 +274,7 @@ final class SpendingRecord {
         category: SpendingCategory = .other,
         entrySource: EntrySource = .manual,
         transactionType: TransactionType? = nil,
+        sortOrder: Int? = nil,
         swipeCount: Int? = nil,
         isRefund: Bool = false,
         notes: String = "",
@@ -287,6 +289,7 @@ final class SpendingRecord {
         self.entrySourceRaw = entrySource.rawValue
         let resolvedType = transactionType ?? (isRefund ? .refund : .expense)
         self.transactionTypeRaw = resolvedType.rawValue
+        self.sortOrder = sortOrder
         self.isRefund = (resolvedType == .refund)
         if let swipeCount {
             self.swipeCount = max(0, swipeCount)

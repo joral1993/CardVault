@@ -72,7 +72,8 @@ struct CardVaultView: View {
     }
 
     private var filteredCards: [BankCard] {
-        scopedCards.filter { card in
+        let bankOrderMap = Dictionary(uniqueKeysWithValues: availableBanks.enumerated().map { ($0.element.name, $0.offset) })
+        let matched = scopedCards.filter { card in
             if let selectedBankName, card.bankName != selectedBankName {
                 return false
             }
@@ -83,6 +84,23 @@ struct CardVaultView: View {
                 || card.cardName.lowercased().contains(q)
                 || card.lastFourDigits.contains(q)
                 || card.openingBranch.lowercased().contains(q)
+        }
+
+        guard selectedBankName == nil else {
+            return matched
+        }
+
+        // In "全部银行", group cards following the exact bank chip order (e.g. 农业银行 -> 工商银行 -> 建设银行...)
+        return matched.sorted { lhs, rhs in
+            let lBankRank = bankOrderMap[lhs.bankName.trimmingCharacters(in: .whitespacesAndNewlines)] ?? Int.max
+            let rBankRank = bankOrderMap[rhs.bankName.trimmingCharacters(in: .whitespacesAndNewlines)] ?? Int.max
+            if lBankRank != rBankRank {
+                return lBankRank < rBankRank
+            }
+            if lhs.sortOrder != rhs.sortOrder {
+                return lhs.sortOrder < rhs.sortOrder
+            }
+            return lhs.createdAt > rhs.createdAt
         }
     }
 

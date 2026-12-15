@@ -9,12 +9,18 @@ struct CardMonthlyDetailView: View {
     let month: Int
 
     @State private var editingRecord: SpendingRecord?
+    @State private var isReorderingRecords = false
 
     private var monthRecords: [SpendingRecord] {
         let interval = SpendingStatsEngine.monthInterval(year: year, month: month)
         return card.records
             .filter { $0.date >= interval.start && $0.date < interval.end }
-            .sorted { $0.date > $1.date }
+            .sorted { lhs, rhs in
+                let lo = lhs.sortOrder ?? Int.max
+                let ro = rhs.sortOrder ?? Int.max
+                if lo != ro { return lo < ro }
+                return lhs.date > rhs.date
+            }
     }
 
     private var expenseTotal: Decimal {
@@ -50,7 +56,7 @@ struct CardMonthlyDetailView: View {
                 }
             }
 
-            Section("\(year)年\(month)月收支明细（共 \(monthRecords.count) 笔）") {
+            Section {
                 if monthRecords.isEmpty {
                     Text("本月暂无消费记录")
                         .foregroundStyle(.secondary)
@@ -97,13 +103,35 @@ struct CardMonthlyDetailView: View {
                         }
                         try? modelContext.save()
                     }
+                    .onMove(perform: moveMonthRecords)
+                }
+            } header: {
+                HStack {
+                    Text("\(year)年\(month)月收支明细（共 \(monthRecords.count) 笔）")
+                    Spacer()
+                    if monthRecords.count > 1 {
+                        Button(isReorderingRecords ? "完成" : "调整顺序") {
+                            withAnimation { isReorderingRecords.toggle() }
+                        }
+                        .font(.caption.weight(isReorderingRecords ? .bold : .regular))
+                    }
                 }
             }
         }
+        .environment(\.editMode, .constant(isReorderingRecords ? .active : .inactive))
         .navigationTitle("\(card.displayTitle) · \(month)月")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editingRecord) { rec in
             ManualRecordSheet(editingRecord: rec)
         }
+    }
+
+    private func moveMonthRecords(from source: IndexSet, to destination: Int) {
+        var reordered = monthRecords
+        reordered.move(fromOffsets: source, toOffset: destination)
+        for (idx, rec) in reordered.enumerated() {
+            rec.sortOrder = idx
+        }
+        try? modelContext.save()
     }
 }

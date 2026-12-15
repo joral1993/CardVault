@@ -14,6 +14,7 @@ struct CardDetailView: View {
     @State private var editingRecord: SpendingRecord?
     @State private var showingDeleteConfirm = false
     @State private var useBillingCycle = false
+    @State private var isReorderingRecords = false
 
     @State private var unlockedSecret: CardSecretPayload?
     @State private var copiedToastText: String?
@@ -30,7 +31,12 @@ struct CardDetailView: View {
         let interval = currentPeriodInterval
         return card.records
             .filter { $0.date >= interval.start && $0.date < interval.end }
-            .sorted { $0.date > $1.date }
+            .sorted { lhs, rhs in
+                let lo = lhs.sortOrder ?? Int.max
+                let ro = rhs.sortOrder ?? Int.max
+                if lo != ro { return lo < ro }
+                return lhs.date > rhs.date
+            }
     }
 
     private var periodTotals: (expense: Decimal, income: Decimal) {
@@ -260,9 +266,19 @@ struct CardDetailView: View {
                         }
                         try? modelContext.save()
                     }
+                    .onMove(perform: movePeriodRecords)
                 }
             } header: {
-                Text("消费明细")
+                HStack {
+                    Text("消费明细")
+                    Spacer()
+                    if periodRecords.count > 1 {
+                        Button(isReorderingRecords ? "完成" : "调整顺序") {
+                            withAnimation { isReorderingRecords.toggle() }
+                        }
+                        .font(.caption.weight(isReorderingRecords ? .bold : .regular))
+                    }
+                }
             }
 
             Section {
@@ -285,6 +301,7 @@ struct CardDetailView: View {
                 }
             }
         }
+        .environment(\.editMode, .constant(isReorderingRecords ? .active : .inactive))
         .navigationTitle(card.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -328,6 +345,15 @@ struct CardDetailView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+    }
+
+    private func movePeriodRecords(from source: IndexSet, to destination: Int) {
+        var reordered = periodRecords
+        reordered.move(fromOffsets: source, toOffset: destination)
+        for (idx, rec) in reordered.enumerated() {
+            rec.sortOrder = idx
+        }
+        try? modelContext.save()
     }
 
     private func copyText(_ value: String, label: String) {
