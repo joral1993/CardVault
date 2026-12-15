@@ -35,6 +35,8 @@ struct CardFormView: View {
     @State private var themePresetId = "cmb"
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var customImage: UIImage?
+    @State private var isVerticalFace = false
+    @State private var displayVerticalAsHorizontal = false
     @State private var didModifyImage = false
     @State private var notes = ""
 
@@ -54,27 +56,48 @@ struct CardFormView: View {
         NavigationStack {
             Form {
                 Section {
-                    CardFaceView(
-                        bankName: bankName,
-                        cardName: cardName,
-                        cardType: cardType,
-                        network: network,
-                        lastFourDigits: lastFourDigits,
-                        expiryDisplay: expiryDisplay.isEmpty ? nil : expiryDisplay,
-                        themePresetId: themePresetId,
-                        customImage: customImage
-                    )
+                    HStack {
+                        Spacer()
+                        CardFaceView(
+                            bankName: bankName,
+                            cardName: cardName,
+                            cardType: cardType,
+                            network: network,
+                            lastFourDigits: lastFourDigits,
+                            expiryDisplay: expiryDisplay.isEmpty ? nil : expiryDisplay,
+                            themePresetId: themePresetId,
+                            customImage: customImage,
+                            isVerticalFace: isVerticalFace,
+                            displayVerticalAsHorizontal: displayVerticalAsHorizontal
+                        )
+                        Spacer()
+                    }
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                     .listRowBackground(Color.clear)
                 }
 
                 Section("卡面外观") {
                     PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                        Label(customImage == nil ? "从相册选择自定义卡面" : "更换自定义卡面", systemImage: "photo.on.rectangle")
+                        Label(customImage == nil ? "从相册选择自定义卡面（支持横版/竖版）" : "更换自定义卡面", systemImage: "photo.on.rectangle")
                     }
                     if customImage != nil {
+                        Picker("卡面版式", selection: $isVerticalFace) {
+                            Text("横版卡面").tag(false)
+                            Text("竖版卡面").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: isVerticalFace) { _, _ in
+                            didModifyImage = true
+                        }
+
+                        if isVerticalFace {
+                            Toggle("展示时将竖版切换为横版", isOn: $displayVerticalAsHorizontal)
+                        }
+
                         Button("恢复内置渐变卡面", role: .destructive) {
                             customImage = nil
+                            isVerticalFace = false
+                            displayVerticalAsHorizontal = false
                             didModifyImage = true
                         }
                     }
@@ -245,6 +268,7 @@ struct CardFormView: View {
                           let data = try? await newItem.loadTransferable(type: Data.self),
                           let img = UIImage(data: data) else { return }
                     customImage = img
+                    isVerticalFace = img.size.height > img.size.width
                     didModifyImage = true
                 }
             }
@@ -289,6 +313,8 @@ struct CardFormView: View {
         annualFeeCycleStartMonth = card.annualFeeCycleStartMonth
         themePresetId = card.themePresetId
         customImage = CardFaceStorage.shared.loadImage(filename: card.customImageFilename)
+        isVerticalFace = card.isVerticalFace
+        displayVerticalAsHorizontal = card.shouldDisplayAsHorizontal
         notes = card.notes
         secretsUnlocked = false
     }
@@ -342,10 +368,17 @@ struct CardFormView: View {
             card.annualFeeTargetSwipes = nil
         }
 
+        card.isVerticalFace = (customImage != nil) ? isVerticalFace : false
+        card.shouldDisplayAsHorizontal = (customImage != nil && isVerticalFace) ? displayVerticalAsHorizontal : false
+
         if didModifyImage {
             if let customImage {
                 do {
-                    card.customImageFilename = try CardFaceStorage.shared.saveCroppedImage(customImage, for: card.id)
+                    card.customImageFilename = try CardFaceStorage.shared.saveCroppedImage(
+                        customImage,
+                        for: card.id,
+                        isVertical: isVerticalFace
+                    )
                 } catch {
                     errorMessage = "保存自定义卡面失败：\(error.localizedDescription)"
                     return

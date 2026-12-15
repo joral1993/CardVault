@@ -60,6 +60,8 @@ struct BackupCardDTO: Codable {
     let themePresetId: String
     let customImageFilename: String?
     let customImageBase64: String?
+    let customImageIsVertical: Bool?
+    let displayVerticalAsHorizontal: Bool?
     let sortOrder: Int
     let isArchived: Bool
     let notes: String
@@ -143,6 +145,8 @@ final class BackupService {
                 themePresetId: card.themePresetId,
                 customImageFilename: card.customImageFilename,
                 customImageBase64: imgData?.base64EncodedString(),
+                customImageIsVertical: card.isVerticalFace,
+                displayVerticalAsHorizontal: card.shouldDisplayAsHorizontal,
                 sortOrder: card.sortOrder,
                 isArchived: card.isArchived,
                 notes: card.notes,
@@ -272,6 +276,8 @@ final class BackupService {
                 existing.annualFeeCycleStartMonth = dto.annualFeeCycleStartMonth
                 existing.themePresetId = dto.themePresetId
                 existing.customImageFilename = dto.customImageFilename
+                existing.customImageIsVertical = dto.customImageIsVertical ?? false
+                existing.displayVerticalAsHorizontal = dto.displayVerticalAsHorizontal ?? false
                 existing.sortOrder = dto.sortOrder
                 existing.isArchived = dto.isArchived
                 existing.notes = dto.notes
@@ -297,6 +303,8 @@ final class BackupService {
                     annualFeeCycleStartMonth: dto.annualFeeCycleStartMonth,
                     themePresetId: dto.themePresetId,
                     customImageFilename: dto.customImageFilename,
+                    customImageIsVertical: dto.customImageIsVertical ?? false,
+                    displayVerticalAsHorizontal: dto.displayVerticalAsHorizontal ?? false,
                     sortOrder: dto.sortOrder,
                     isArchived: dto.isArchived,
                     notes: dto.notes,

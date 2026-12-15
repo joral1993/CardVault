@@ -144,6 +144,8 @@ final class BankCard {
     var annualFeeCycleStartMonth: Int
     var themePresetId: String
     var customImageFilename: String?
+    var customImageIsVertical: Bool?
+    var displayVerticalAsHorizontal: Bool?
     var sortOrder: Int
     var isArchived: Bool
     var notes: String
@@ -172,6 +174,8 @@ final class BankCard {
         annualFeeCycleStartMonth: Int = 1,
         themePresetId: String = "cmb",
         customImageFilename: String? = nil,
+        customImageIsVertical: Bool = false,
+        displayVerticalAsHorizontal: Bool = false,
         sortOrder: Int = 0,
         isArchived: Bool = false,
         notes: String = "",
@@ -197,6 +201,8 @@ final class BankCard {
         self.annualFeeCycleStartMonth = min(max(annualFeeCycleStartMonth, 1), 12)
         self.themePresetId = themePresetId
         self.customImageFilename = customImageFilename
+        self.customImageIsVertical = customImageIsVertical
+        self.displayVerticalAsHorizontal = displayVerticalAsHorizontal
         self.sortOrder = sortOrder
         self.isArchived = isArchived
         self.notes = notes
@@ -230,6 +236,16 @@ final class BankCard {
             return max(creditLimit ?? 0, temp)
         }
         return creditLimit
+    }
+
+    var isVerticalFace: Bool {
+        get { customImageIsVertical ?? false }
+        set { customImageIsVertical = newValue }
+    }
+
+    var shouldDisplayAsHorizontal: Bool {
+        get { displayVerticalAsHorizontal ?? false }
+        set { displayVerticalAsHorizontal = newValue }
     }
 }
 

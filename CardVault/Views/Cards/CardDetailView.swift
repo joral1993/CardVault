@@ -40,9 +40,30 @@ struct CardDetailView: View {
     var body: some View {
         List {
             Section {
-                CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(periodTotals.expense))
-                    .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
+                HStack {
+                    Spacer()
+                    CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(periodTotals.expense))
+                    Spacer()
+                }
+                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
+                .listRowBackground(Color.clear)
+
+                if card.customImageFilename != nil && card.isVerticalFace {
+                    Button {
+                        withAnimation {
+                            card.shouldDisplayAsHorizontal.toggle()
+                            try? modelContext.save()
+                        }
+                    } label: {
+                        Label(
+                            card.shouldDisplayAsHorizontal ? "切换为竖版展示" : "切换为横版展示",
+                            systemImage: "rotate.left"
+                        )
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
                     .listRowBackground(Color.clear)
+                }
 
                 if !card.isArchived {
                     HStack(spacing: 12) {

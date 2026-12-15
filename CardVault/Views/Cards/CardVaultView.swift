@@ -20,6 +20,7 @@ struct CardVaultView: View {
     @State private var selectedBankName: String? = nil
     @State private var searchText = ""
     @State private var isGridMode = false
+    @State private var isReordering = false
     @State private var showingAddCard = false
     @State private var showingOCRImport = false
 
@@ -123,6 +124,29 @@ struct CardVaultView: View {
 
                 if filteredCards.isEmpty {
                     emptyStateView
+                } else if isReordering {
+                    List {
+                        Section {
+                            ForEach(filteredCards) { card in
+                                HStack(spacing: 12) {
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .fill(BankPresets.preset(for: card.themePresetId).gradient)
+                                        .frame(width: 36, height: 24)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(card.displayTitle).font(.subheadline.bold())
+                                        Text("\(card.cardType.displayName) · 尾号 \(card.lastFourDigits)")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                }
+                            }
+                            .onMove(perform: moveFilteredCards)
+                        } header: {
+                            Text("按住右侧三条杠上下拖动调整卡片顺序")
+                        }
+                    }
+                    .environment(\.editMode, .constant(.active))
                 } else {
                     ScrollView {
                         if isGridMode {
@@ -161,13 +185,25 @@ struct CardVaultView: View {
             .navigationTitle("卡册 (\(filteredCards.count))")
             .searchable(text: $searchText, prompt: "搜索银行、卡名、尾号")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItemGroup(placement: .topBarLeading) {
                     Button {
-                        withAnimation { isGridMode.toggle() }
+                        withAnimation {
+                            isReordering = false
+                            isGridMode.toggle()
+                        }
                     } label: {
                         Image(systemName: isGridMode ? "rectangle.stack.fill" : "square.grid.2x2")
                     }
                     .accessibilityLabel("切换卡册视图")
+
+                    if filteredCards.count > 1 {
+                        Button {
+                            withAnimation { isReordering.toggle() }
+                        } label: {
+                            Text(isReordering ? "完成" : "排序")
+                                .font(.subheadline.weight(isReordering ? .bold : .regular))
+                        }
+                    }
                 }
 
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -191,6 +227,25 @@ struct CardVaultView: View {
                 ScreenshotImportView()
             }
         }
+    }
+
+    private func moveFilteredCards(from source: IndexSet, to destination: Int) {
+        var reordered = filteredCards
+        reordered.move(fromOffsets: source, toOffset: destination)
+
+        // Update sortOrder across allCards preserving relative slots of the moved subset
+        let movedIds = Set(reordered.map(\.id))
+        var fullList = allCards
+        var subsetIterator = reordered.makeIterator()
+        for idx in fullList.indices {
+            if movedIds.contains(fullList[idx].id), let next = subsetIterator.next() {
+                fullList[idx] = next
+            }
+        }
+        for (idx, card) in fullList.enumerated() {
+            card.sortOrder = idx
+        }
+        try? modelContext.save()
     }
 
     private func bankFilterChip(title: String, count: Int, isSelected: Bool, action: @escaping () -> Void) -> some View {

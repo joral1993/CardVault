@@ -202,4 +202,35 @@ final class ScreenshotBillParserTests: XCTestCase {
         XCTAssertEqual(calendar.component(.minute, from: drafts[2].date), 13)
         XCTAssertEqual(drafts[2].suggestedCardId, card.id)
     }
+
+    @MainActor
+    func testForcedCardIdOverridesAutoMatching() throws {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
+        let context = container.mainContext
+
+        let card1 = BankCard(bankName: "农业银行", cardName: "卡1", lastFourDigits: "1111", themePresetId: "abc")
+        let card2 = BankCard(bankName: "农业银行", cardName: "卡2", lastFourDigits: "9578", themePresetId: "abc")
+        context.insert(card1)
+        context.insert(card2)
+        try context.save()
+
+        let blocks: [OCRTextBlock] = [
+            OCRTextBlock(text: "农业银行 信用卡9578", minX: 0.1, midY: 0.85),
+            OCRTextBlock(text: "晨光文具", minX: 0.1, midY: 0.70),
+            OCRTextBlock(text: "-66.00", minX: 0.78, midY: 0.70)
+        ]
+
+        let drafts = ScreenshotBillParser.parse(
+            blocks: blocks,
+            cards: [card1, card2],
+            existingRecords: [],
+            forcedCardId: card1.id,
+            referenceDate: date(2026, 12, 14),
+            calendar: calendar
+        )
+
+        XCTAssertEqual(drafts.count, 1)
+        XCTAssertEqual(drafts[0].suggestedCardId, card1.id)
+    }
 }

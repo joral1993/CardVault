@@ -83,6 +83,7 @@ struct ScreenshotBillParser {
         blocks: [OCRTextBlock],
         cards: [BankCard],
         existingRecords: [SpendingRecord],
+        forcedCardId: UUID? = nil,
         fallbackCardId: UUID? = nil,
         existingDrafts: [ParsedTransactionDraft] = [],
         referenceDate: Date = Date(),
@@ -91,9 +92,10 @@ struct ScreenshotBillParser {
         guard !blocks.isEmpty else { return [] }
 
         let activeCards = cards.filter { !$0.isArchived }
+        let validForcedCardId = activeCards.contains(where: { $0.id == forcedCardId }) ? forcedCardId : nil
         let validFallbackCardId = activeCards.contains(where: { $0.id == fallbackCardId }) ? fallbackCardId : nil
         let fullText = blocks.map(\.text).joined(separator: "\n")
-        let defaultCardId = matchCard(in: fullText, cards: activeCards)?.id ?? validFallbackCardId
+        let defaultCardId = validForcedCardId ?? matchCard(in: fullText, cards: activeCards)?.id ?? validFallbackCardId
 
         // Reject rows that are clearly summary bars (e.g., two unrelated numbers on a header line like "3,830.00 -118.00")
         let rows = groupIntoVisualRows(blocks.filter { $0.midY <= 0.94 && $0.midY >= 0.05 })
@@ -198,7 +200,7 @@ struct ScreenshotBillParser {
                 }
             }
 
-            let rowCardId = matchCard(in: "\(rowText) \(nextRowTextForCard)", cards: activeCards)?.id ?? defaultCardId
+            let rowCardId = validForcedCardId ?? matchCard(in: "\(rowText) \(nextRowTextForCard)", cards: activeCards)?.id ?? defaultCardId
             let combinedForType = "\(rowText) \(merchant)"
             let txType: TransactionType
             if repaymentKeywords.contains(where: { combinedForType.contains($0) }) {

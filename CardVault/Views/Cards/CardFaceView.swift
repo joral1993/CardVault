@@ -10,6 +10,8 @@ struct CardFaceView: View {
     let expiryDisplay: String?
     let themePresetId: String
     let customImage: UIImage?
+    var isVerticalFace: Bool = false
+    var displayVerticalAsHorizontal: Bool = false
     var monthlySpendText: String? = nil
     var compact: Bool = false
 
@@ -26,6 +28,8 @@ struct CardFaceView: View {
         self.expiryDisplay = card.expiryDisplay
         self.themePresetId = card.themePresetId
         self.customImage = CardFaceStorage.shared.loadImage(filename: card.customImageFilename)
+        self.isVerticalFace = card.isVerticalFace
+        self.displayVerticalAsHorizontal = card.shouldDisplayAsHorizontal
         self.monthlySpendText = monthlySpendText
         self.compact = compact
     }
@@ -39,6 +43,8 @@ struct CardFaceView: View {
         expiryDisplay: String?,
         themePresetId: String,
         customImage: UIImage?,
+        isVerticalFace: Bool = false,
+        displayVerticalAsHorizontal: Bool = false,
         monthlySpendText: String? = nil,
         compact: Bool = false
     ) {
@@ -50,14 +56,28 @@ struct CardFaceView: View {
         self.expiryDisplay = expiryDisplay
         self.themePresetId = themePresetId
         self.customImage = customImage
+        self.isVerticalFace = isVerticalFace
+        self.displayVerticalAsHorizontal = displayVerticalAsHorizontal
         self.monthlySpendText = monthlySpendText
         self.compact = compact
     }
 
+    private var rendersVertically: Bool {
+        customImage != nil && isVerticalFace && !displayVerticalAsHorizontal && !compact
+    }
+
+    private var renderedCustomImage: UIImage? {
+        guard let customImage else { return nil }
+        if isVerticalFace && (displayVerticalAsHorizontal || compact) {
+            return CardFaceStorage.rotatedToHorizontal(customImage)
+        }
+        return customImage
+    }
+
     var body: some View {
         ZStack {
-            if let customImage {
-                Image(uiImage: customImage)
+            if let displayImage = renderedCustomImage {
+                Image(uiImage: displayImage)
                     .resizable()
                     .scaledToFill()
                     .overlay(
@@ -135,7 +155,8 @@ struct CardFaceView: View {
             }
             .padding(compact ? 10 : 16)
         }
-        .aspectRatio(BankPresets.cardAspectRatio, contentMode: .fit)
+        .aspectRatio(rendersVertically ? (1.0 / BankPresets.cardAspectRatio) : BankPresets.cardAspectRatio, contentMode: .fit)
+        .frame(maxWidth: rendersVertically ? 240 : .infinity)
         .clipShape(RoundedRectangle(cornerRadius: compact ? 12 : 18, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: compact ? 12 : 18, style: .continuous)

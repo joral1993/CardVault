@@ -64,15 +64,15 @@ struct ScreenshotImportView: View {
                                 .padding(.vertical, 4)
                             }
 
-                            Picker("默认归属卡片", selection: $globalCardId) {
-                                Text("自动匹配 / 手动指定").tag(Optional<UUID>.none)
+                            Picker("归属卡片", selection: $globalCardId) {
+                                Text("自动匹配（按卡号/银行名）").tag(Optional<UUID>.none)
                                 ForEach(activeCards) { card in
                                     Text("\(card.displayTitle) (\(card.lastFourDigits))").tag(Optional(card.id))
                                 }
                             }
                             .onChange(of: globalCardId) { _, newId in
                                 guard let newId else { return }
-                                for idx in drafts.indices where drafts[idx].suggestedCardId == nil {
+                                for idx in drafts.indices {
                                     drafts[idx].suggestedCardId = newId
                                 }
                             }
@@ -171,6 +171,7 @@ struct ScreenshotImportView: View {
                     blocks: blocks,
                     cards: allCards,
                     existingRecords: existingRecords,
+                    forcedCardId: globalCardId,
                     fallbackCardId: fallback,
                     existingDrafts: parsedAll
                 )

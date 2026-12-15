@@ -13,13 +13,27 @@ final class CardFaceStorage {
         try? FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
     }
 
-    func saveCroppedImage(_ image: UIImage, for cardId: UUID) throws -> String {
-        let cropped = cropToCardAspect(image)
+    func saveCroppedImage(_ image: UIImage, for cardId: UUID, isVertical: Bool = false) throws -> String {
+        let cropped = cropToCardAspect(image, isVertical: isVertical)
         let data = compressJPEG(cropped, maxBytes: maxBytes)
         let filename = "\(cardId.uuidString).jpg"
         let url = directoryURL.appendingPathComponent(filename)
         try data.write(to: url, options: .atomic)
         return filename
+    }
+
+    static func rotatedToHorizontal(_ image: UIImage) -> UIImage {
+        let size = image.size
+        guard size.width > 0, size.height > 0 else { return image }
+        let outputSize = CGSize(width: size.height, height: size.width)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        let renderer = UIGraphicsImageRenderer(size: outputSize, format: format)
+        return renderer.image { ctx in
+            ctx.cgContext.translateBy(x: outputSize.width / 2, y: outputSize.height / 2)
+            ctx.cgContext.rotate(by: -.pi / 2)
+            image.draw(in: CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height))
+        }
     }
 
     func saveRawImageData(_ data: Data, filename: String) throws {
@@ -47,8 +61,8 @@ final class CardFaceStorage {
         try? FileManager.default.removeItem(at: url)
     }
 
-    private func cropToCardAspect(_ image: UIImage) -> UIImage {
-        let targetAspect = BankPresets.cardAspectRatio
+    private func cropToCardAspect(_ image: UIImage, isVertical: Bool) -> UIImage {
+        let targetAspect = isVertical ? (1.0 / BankPresets.cardAspectRatio) : BankPresets.cardAspectRatio
         let size = image.size
         guard size.width > 0, size.height > 0 else { return image }
 
@@ -60,8 +74,9 @@ final class CardFaceStorage {
             cropSize = CGSize(width: size.width, height: size.width / targetAspect)
         }
 
-        let maxWidth: CGFloat = 1000
-        let scale = min(1.0, maxWidth / cropSize.width)
+        let maxDim: CGFloat = 1000
+        let longestSide = max(cropSize.width, cropSize.height)
+        let scale = min(1.0, maxDim / longestSide)
         let outputSize = CGSize(width: cropSize.width * scale, height: cropSize.height * scale)
 
         let drawOrigin = CGPoint(
