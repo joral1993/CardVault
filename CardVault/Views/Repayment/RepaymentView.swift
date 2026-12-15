@@ -1,4 +1,3 @@
-import SwiftData
 import SwiftUI
 
 enum ReminderTabMode: String, CaseIterable, Identifiable {
@@ -9,11 +8,13 @@ enum ReminderTabMode: String, CaseIterable, Identifiable {
 }
 
 struct RepaymentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var allCards: [BankCard]
-    @Query private var allRecords: [SpendingRecord]
-    @Query(sort: [SortDescriptor(\CardReminder.createdAt, order: .reverse)])
-    private var allReminders: [CardReminder]
+    @EnvironmentObject private var store: VaultStore
+
+    private var allCards: [BankCard] { store.cards }
+    private var allRecords: [SpendingRecord] { store.records }
+    private var allReminders: [CardReminder] {
+        store.reminders.sorted { $0.createdAt > $1.createdAt }
+    }
 
     @State private var mode: ReminderTabMode = .perks
     @State private var showingNewReminder = false
@@ -98,7 +99,7 @@ struct RepaymentView: View {
             .navigationTitle(mode.rawValue)
             .toolbar {
                 if mode == .perks {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         Button {
                             showingNewReminder = true
                         } label: {
@@ -129,11 +130,11 @@ struct RepaymentView: View {
                         reminderRow(item)
                     }
                     .onDelete { offsets in
-                        for idx in offsets {
-                            modelContext.delete(allReminders[idx])
+                        let targets = offsets.map { allReminders[$0] }
+                        for target in targets {
+                            store.deleteReminder(target)
                         }
-                        try? modelContext.save()
-                        let latest = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? []
+                        let latest = store.reminders
                         Task { await RepaymentNotificationService.reschedulePerkReminders(latest) }
                     }
                 }
@@ -221,12 +222,12 @@ struct RepaymentView: View {
                     get: { item.isEnabled },
                     set: { newValue in
                         item.isEnabled = newValue
-                        try? modelContext.save()
+                        store.save()
+                        let latest = store.reminders
                         Task {
                             if newValue {
                                 _ = await RepaymentNotificationService.requestAuthorization()
                             }
-                            let latest = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? allReminders
                             await RepaymentNotificationService.reschedulePerkReminders(latest)
                         }
                     }
@@ -249,7 +250,7 @@ struct RepaymentView: View {
                     Button {
                         if item.completedCount > 0 {
                             item.completedCount -= 1
-                            try? modelContext.save()
+                            store.save()
                         }
                     } label: {
                         Image(systemName: "minus.circle")
@@ -260,7 +261,7 @@ struct RepaymentView: View {
                     Button {
                         if item.completedCount < item.targetCount {
                             item.completedCount += 1
-                            try? modelContext.save()
+                            store.save()
                         }
                     } label: {
                         Image(systemName: "plus.circle.fill")
@@ -334,19 +335,17 @@ struct RepaymentView: View {
             spendingTargetAmount: t.defaultSpendingTarget,
             templateId: t.id
         )
-        modelContext.insert(newItem)
-        try? modelContext.save()
-        let latest = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? allReminders
-        await RepaymentNotificationService.reschedulePerkReminders(latest)
+        store.addReminder(newItem)
+        await RepaymentNotificationService.reschedulePerkReminders(store.reminders)
     }
 
     private var repaymentAndInterestFreeList: some View {
         List {
             if activeCreditCards.isEmpty {
-                ContentUnavailableView(
+                EmptyStateView(
                     "暂无信用卡",
                     systemImage: "calendar.badge.clock",
-                    description: Text("添加信用卡并填写账单日与还款日后，这里会自动计算今日最长免息期、还款倒计时和年费刷免进度。")
+                    description: "添加信用卡并填写账单日与还款日后，这里会自动计算今日最长免息期、还款倒计时和年费刷免进度。"
                 )
             } else {
                 Section("今日刷哪张最划算（免息期排行）") {

@@ -1,4 +1,3 @@
-import SwiftData
 import XCTest
 @testable import CardVault
 
@@ -13,17 +12,9 @@ final class ScreenshotBillParserTests: XCTestCase {
         CreditCardCycleEngine.clampedDate(year: y, month: m, day: d, calendar: calendar)
     }
 
-    @MainActor
-    func testParsesMultiRowChineseBillAndFiltersNoiseAndMatchesActiveCardOnly() throws {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
-        let context = container.mainContext
-
+    func testParsesMultiRowChineseBillAndFiltersNoiseAndMatchesActiveCardOnly() {
         let cmbActive = BankCard(bankName: "招商银行", cardName: "经典白", lastFourDigits: "8848", themePresetId: "cmb", isArchived: false)
         let icbcArchived = BankCard(bankName: "工商银行", cardName: "旧卡", lastFourDigits: "9999", themePresetId: "icbc", isArchived: true)
-        context.insert(cmbActive)
-        context.insert(icbcArchived)
-        try context.save()
 
         let blocks: [OCRTextBlock] = [
             // Status bar & header noise
@@ -83,17 +74,9 @@ final class ScreenshotBillParserTests: XCTestCase {
         XCTAssertEqual(drafts[3].transactionType, .expense)
     }
 
-    @MainActor
-    func testFlagsDuplicateTransactionAndUnchecksByDefault() throws {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
-        let context = container.mainContext
-
+    func testFlagsDuplicateTransactionAndUnchecksByDefault() {
         let card = BankCard(bankName: "招商银行", cardName: "经典白", lastFourDigits: "8848", themePresetId: "cmb")
-        context.insert(card)
         let existing = SpendingRecord(card: card, amount: Decimal(string: "38.50")!, date: date(2026, 12, 10), merchant: "星巴克")
-        context.insert(existing)
-        try context.save()
 
         let blocks: [OCRTextBlock] = [
             OCRTextBlock(text: "招行 尾号8848", minX: 0.1, midY: 0.90),
@@ -115,15 +98,8 @@ final class ScreenshotBillParserTests: XCTestCase {
         XCTAssertTrue(drafts[0].isSelected)
     }
 
-    @MainActor
-    func testArchivedCardIsNotAutoMatched() throws {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
-        let context = container.mainContext
-
+    func testArchivedCardIsNotAutoMatched() {
         let archived = BankCard(bankName: "工商银行", cardName: "旧卡", lastFourDigits: "9999", themePresetId: "icbc", isArchived: true)
-        context.insert(archived)
-        try context.save()
 
         let blocks: [OCRTextBlock] = [
             OCRTextBlock(text: "工商银行 尾号9999", minX: 0.1, midY: 0.90),
@@ -143,15 +119,8 @@ final class ScreenshotBillParserTests: XCTestCase {
         XCTAssertNil(drafts[0].suggestedCardId)
     }
 
-    @MainActor
-    func testParsesYearMonthHeaderWithDayOnlyPillsAndIconBadge() throws {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
-        let context = container.mainContext
-
+    func testParsesYearMonthHeaderWithDayOnlyPillsAndIconBadge() {
         let card = BankCard(bankName: "中国银行", cardName: "高端卡", lastFourDigits: "9578", themePresetId: "boc")
-        context.insert(card)
-        try context.save()
 
         let blocks: [OCRTextBlock] = [
             OCRTextBlock(text: "2026-12", minX: 0.05, midY: 0.86),
@@ -203,17 +172,9 @@ final class ScreenshotBillParserTests: XCTestCase {
         XCTAssertEqual(drafts[2].suggestedCardId, card.id)
     }
 
-    @MainActor
-    func testForcedCardIdOverridesAutoMatching() throws {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
-        let context = container.mainContext
-
+    func testForcedCardIdOverridesAutoMatching() {
         let card1 = BankCard(bankName: "农业银行", cardName: "卡1", lastFourDigits: "1111", themePresetId: "abc")
         let card2 = BankCard(bankName: "农业银行", cardName: "卡2", lastFourDigits: "9578", themePresetId: "abc")
-        context.insert(card1)
-        context.insert(card2)
-        try context.save()
 
         let blocks: [OCRTextBlock] = [
             OCRTextBlock(text: "农业银行 信用卡9578", minX: 0.1, midY: 0.85),
@@ -234,15 +195,8 @@ final class ScreenshotBillParserTests: XCTestCase {
         XCTAssertEqual(drafts[0].suggestedCardId, card1.id)
     }
 
-    @MainActor
-    func testParsesICBCThreeLineBillFormatWithoutRowShift() throws {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
-        let context = container.mainContext
-
+    func testParsesICBCThreeLineBillFormatWithoutRowShift() {
         let icbc = BankCard(bankName: "工商银行", cardName: "苏州中心联名卡", lastFourDigits: "8648", themePresetId: "icbc")
-        context.insert(icbc)
-        try context.save()
 
         let blocks: [OCRTextBlock] = [
             OCRTextBlock(text: "账单查询", minX: 0.42, midY: 0.91),

@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -233,20 +232,19 @@ final class BackupService {
     static func applyRestore(
         payload: BackupPayload,
         mode: RestoreMode,
-        context: ModelContext,
+        store: VaultStore,
         secretStore: SecretStoring = KeychainSecretStore.shared,
         faceStorage: CardFaceStorage = CardFaceStorage.shared
     ) throws -> RestoreSummary {
-        let existingCards = (try? context.fetch(FetchDescriptor<BankCard>())) ?? []
-        let existingRecords = (try? context.fetch(FetchDescriptor<SpendingRecord>())) ?? []
+        let existingCards = store.cards
+        let existingRecords = store.records
 
         if mode == .replaceAll {
             for card in existingCards {
                 secretStore.delete(for: card.id)
                 faceStorage.deleteImage(filename: card.customImageFilename)
-                context.delete(card)
             }
-            try context.save()
+            store.clearAllCardsAndRecords()
         }
 
         var cardsById = Dictionary(uniqueKeysWithValues: (mode == .replaceAll ? [] : existingCards).map { ($0.id, $0) })
@@ -310,7 +308,7 @@ final class BackupService {
                     notes: dto.notes,
                     createdAt: dto.createdAt
                 )
-                context.insert(newCard)
+                store.cards.append(newCard)
                 cardsById[dto.id] = newCard
                 targetCard = newCard
             }
@@ -343,13 +341,14 @@ final class BackupService {
                     notes: rdto.notes,
                     createdAt: rdto.createdAt
                 )
-                context.insert(rec)
+                targetCard.records.append(rec)
+                store.records.append(rec)
                 recordIds.insert(rdto.id)
                 recordsCount += 1
             }
         }
 
-        try context.save()
+        store.save()
         return RestoreSummary(cardsImported: cardsCount, recordsImported: recordsCount)
     }
 

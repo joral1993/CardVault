@@ -1,10 +1,11 @@
 import Charts
-import SwiftData
 import SwiftUI
 
 struct StatsView: View {
-    @Query private var allCards: [BankCard]
-    @Query private var allRecords: [SpendingRecord]
+    @EnvironmentObject private var store: VaultStore
+
+    private var allCards: [BankCard] { store.cards }
+    private var allRecords: [SpendingRecord] { store.records }
 
     @State private var selectedYear: Int
     @State private var selectedMonth: Int
@@ -240,7 +241,7 @@ struct StatsView: View {
             }
             .navigationTitle("月度统计")
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     Button { showingOCRImport = true } label: {
                         Image(systemName: "doc.viewfinder")
                     }

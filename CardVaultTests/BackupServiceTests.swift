@@ -1,4 +1,3 @@
-import SwiftData
 import XCTest
 @testable import CardVault
 
@@ -30,16 +29,13 @@ final class BackupServiceTests: XCTestCase {
 
     @MainActor
     func testSecretlessBackupMergePreservesLocalKeychainSecrets() throws {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
-        let context = container.mainContext
+        let store = VaultStore.inMemory()
         let secretStore = InMemorySecretStore()
         let faceStorage = CardFaceStorage(baseDirectory: FileManager.default.temporaryDirectory)
 
         let cardId = UUID()
         let localCard = BankCard(id: cardId, bankName: "建设银行", cardName: "大山白", lastFourDigits: "4321")
-        context.insert(localCard)
-        try context.save()
+        store.addCard(localCard)
         try secretStore.save(CardSecretPayload(fullCardNumber: "6227000011114321", cvv: "999", pinOrSecretNote: nil), for: cardId)
 
         // Export WITHOUT secrets
@@ -57,7 +53,7 @@ final class BackupServiceTests: XCTestCase {
         _ = try BackupService.applyRestore(
             payload: payload,
             mode: .merge,
-            context: context,
+            store: store,
             secretStore: secretStore,
             faceStorage: faceStorage
         )
@@ -65,5 +61,27 @@ final class BackupServiceTests: XCTestCase {
         let preserved = secretStore.load(for: cardId)
         XCTAssertEqual(preserved?.fullCardNumber, "6227000011114321")
         XCTAssertEqual(preserved?.cvv, "999")
+    }
+
+    @MainActor
+    func testVaultStoreJsonPersistenceRoundTripRestoresRelationships() throws {
+        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("cardvault_test_\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        let store1 = VaultStore(storageURL: tempURL)
+        let card = BankCard(bankName: "农业银行", cardName: "万事达昆明", lastFourDigits: "9578")
+        store1.addCard(card)
+        let rec = SpendingRecord(card: card, amount: Decimal(string: "666.00")!, merchant: "晨光文具")
+        store1.addRecord(rec, to: card)
+        let rem = CardReminder(title: "农行返现", bankName: "农业银行", cardId: card.id)
+        store1.addReminder(rem)
+
+        let store2 = VaultStore(storageURL: tempURL)
+        XCTAssertEqual(store2.cards.count, 1)
+        XCTAssertEqual(store2.records.count, 1)
+        XCTAssertEqual(store2.reminders.count, 1)
+        XCTAssertEqual(store2.cards[0].records.count, 1)
+        XCTAssertEqual(store2.records[0].card?.id, card.id)
+        XCTAssertEqual(store2.records[0].amount, Decimal(666))
     }
 }

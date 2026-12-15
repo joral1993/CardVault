@@ -1,10 +1,10 @@
-import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var allCards: [BankCard]
+    @EnvironmentObject private var store: VaultStore
+
+    private var allCards: [BankCard] { store.cards }
 
     @AppStorage("appLockEnabled") private var appLockEnabled = false
     @AppStorage("repaymentReminderEnabled") private var repaymentReminderEnabled = false
@@ -43,7 +43,7 @@ struct SettingsView: View {
 
                 Section {
                     Toggle("开启本地还款日提醒", isOn: $repaymentReminderEnabled)
-                        .onChange(of: repaymentReminderEnabled) { _, enabled in
+                        .onChange(of: repaymentReminderEnabled) { enabled in
                             Task {
                                 if enabled {
                                     let granted = await RepaymentNotificationService.requestAuthorization()
@@ -63,7 +63,7 @@ struct SettingsView: View {
 
                     if repaymentReminderEnabled {
                         Stepper("提前 \(repaymentReminderLeadDays) 天上午 9:00 提醒", value: $repaymentReminderLeadDays, in: 0...15)
-                            .onChange(of: repaymentReminderLeadDays) { _, newValue in
+                            .onChange(of: repaymentReminderLeadDays) { newValue in
                                 Task {
                                     await RepaymentNotificationService.rescheduleAll(
                                         cards: allCards,
@@ -98,7 +98,7 @@ struct SettingsView: View {
                 }
 
                 Section("关于卡册") {
-                    LabeledContent("版本", value: "1.0.0")
+                    LabeledContent("版本", value: "1.0.0 (iOS 16+)")
                     LabeledContent("网络权限", value: "100% 纯离线 · 零联网")
                     LabeledContent("已收录卡片", value: "\(allCards.count) 张")
                 }
@@ -270,9 +270,9 @@ struct SettingsView: View {
             let summary = try BackupService.applyRestore(
                 payload: payload,
                 mode: importMode,
-                context: modelContext
+                store: store
             )
-            let latestCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? []
+            let latestCards = store.cards
             Task { await RepaymentNotificationService.rescheduleFromDefaults(cards: latestCards) }
             showingImportConfirm = false
             showAlert(

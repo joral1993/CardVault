@@ -1,12 +1,15 @@
-import SwiftData
 import SwiftUI
 
 struct ManualRecordSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var store: VaultStore
 
-    @Query(sort: [SortDescriptor(\BankCard.sortOrder), SortDescriptor(\BankCard.createdAt, order: .reverse)])
-    private var allCards: [BankCard]
+    private var allCards: [BankCard] {
+        store.cards.sorted {
+            if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
+            return $0.createdAt > $1.createdAt
+        }
+    }
 
     let preselectedCard: BankCard?
     let editingRecord: SpendingRecord?
@@ -39,7 +42,7 @@ struct ManualRecordSheet: View {
                         Text("月度账单汇总").tag(true)
                     }
                     .pickerStyle(.segmented)
-                    .onChange(of: isMonthlySummary) { _, isSummary in
+                    .onChange(of: isMonthlySummary) { isSummary in
                         if isSummary {
                             category = .billSummary
                             if merchant.isEmpty {
@@ -140,7 +143,13 @@ struct ManualRecordSheet: View {
         let resolvedType: TransactionType = isMonthlySummary ? .expense : transactionType
 
         if let rec = editingRecord {
-            rec.card = card
+            if rec.card?.id != card.id {
+                rec.card?.records.removeAll { $0.id == rec.id }
+                rec.card = card
+                if !card.records.contains(where: { $0.id == rec.id }) {
+                    card.records.append(rec)
+                }
+            }
             rec.amount = amount
             rec.date = date
             rec.merchant = finalMerchant.isEmpty ? "消费记录" : finalMerchant
@@ -148,6 +157,7 @@ struct ManualRecordSheet: View {
             rec.transactionType = resolvedType
             rec.swipeCount = isMonthlySummary ? summarySwipeCount : (resolvedType == .expense ? 1 : 0)
             rec.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            store.save()
         } else {
             let record = SpendingRecord(
                 card: card,
@@ -161,9 +171,8 @@ struct ManualRecordSheet: View {
                 isRefund: resolvedType == .refund,
                 notes: notes.trimmingCharacters(in: .whitespacesAndNewlines)
             )
-            modelContext.insert(record)
+            store.addRecord(record, to: card)
         }
-        try? modelContext.save()
         dismiss()
     }
 }

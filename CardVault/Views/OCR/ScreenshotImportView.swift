@@ -1,15 +1,21 @@
 import PhotosUI
-import SwiftData
 import SwiftUI
 import UIKit
 
 struct ScreenshotImportView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var store: VaultStore
 
-    @Query(sort: [SortDescriptor(\BankCard.sortOrder), SortDescriptor(\BankCard.createdAt, order: .reverse)])
-    private var allCards: [BankCard]
-    @Query private var existingRecords: [SpendingRecord]
+    private var allCards: [BankCard] {
+        store.cards.sorted {
+            if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
+            return $0.createdAt > $1.createdAt
+        }
+    }
+
+    private var existingRecords: [SpendingRecord] {
+        store.records
+    }
 
     let defaultCard: BankCard?
 
@@ -35,10 +41,10 @@ struct ScreenshotImportView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 if activeCards.isEmpty {
-                    ContentUnavailableView(
+                    EmptyStateView(
                         "请先添加银行卡",
                         systemImage: "creditcard.trianglebadge.exclamationmark",
-                        description: Text("截图识别出的消费记录需要归属到某张卡片下，请先在「卡册」中添加至少一张卡。")
+                        description: "截图识别出的消费记录需要归属到某张卡片下，请先在「卡册」中添加至少一张卡。"
                     )
                 } else {
                     List {
@@ -70,7 +76,7 @@ struct ScreenshotImportView: View {
                                     Text("\(card.displayTitle) (\(card.lastFourDigits))").tag(Optional(card.id))
                                 }
                             }
-                            .onChange(of: globalCardId) { _, newId in
+                            .onChange(of: globalCardId) { newId in
                                 guard let newId else { return }
                                 for idx in drafts.indices {
                                     drafts[idx].suggestedCardId = newId
@@ -147,7 +153,7 @@ struct ScreenshotImportView: View {
                     globalCardId = def.id
                 }
             }
-            .onChange(of: selectedPhotoItems) { _, newItems in
+            .onChange(of: selectedPhotoItems) { newItems in
                 guard !newItems.isEmpty else { return }
                 Task { await processPhotos(newItems) }
             }
@@ -194,7 +200,7 @@ struct ScreenshotImportView: View {
         let fallbackCard = (globalCardId.flatMap { cardMap[$0] }) ?? validDefault ?? activeCards.first
 
         for draft in drafts where draft.isSelected && draft.amount > 0 {
-            let targetCard = draft.suggestedCardId.flatMap { cardMap[$0] } ?? fallbackCard
+            guard let targetCard = draft.suggestedCardId.flatMap({ cardMap[$0] }) ?? fallbackCard else { continue }
             let record = SpendingRecord(
                 card: targetCard,
                 amount: draft.amount,
@@ -206,9 +212,8 @@ struct ScreenshotImportView: View {
                 swipeCount: draft.transactionType == .expense ? 1 : 0,
                 isRefund: draft.transactionType == .refund
             )
-            modelContext.insert(record)
+            store.addRecord(record, to: targetCard)
         }
-        try? modelContext.save()
         dismiss()
     }
 }
@@ -245,7 +250,7 @@ private struct DraftRowEditor: View {
                         .multilineTextAlignment(.trailing)
                         .frame(width: 78)
                         .foregroundStyle(amountColor)
-                        .onChange(of: amountString) { _, newValue in
+                        .onChange(of: amountString) { newValue in
                             let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
                             if trimmed.isEmpty {
                                 draft.amount = 0

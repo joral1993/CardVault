@@ -1,4 +1,3 @@
-import SwiftData
 import SwiftUI
 
 enum CardFilterScope: String, CaseIterable, Identifiable {
@@ -11,10 +10,18 @@ enum CardFilterScope: String, CaseIterable, Identifiable {
 }
 
 struct CardVaultView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query(sort: [SortDescriptor(\BankCard.sortOrder), SortDescriptor(\BankCard.createdAt, order: .reverse)])
-    private var allCards: [BankCard]
-    @Query private var allRecords: [SpendingRecord]
+    @EnvironmentObject private var store: VaultStore
+
+    private var allCards: [BankCard] {
+        store.cards.sorted {
+            if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
+            return $0.createdAt > $1.createdAt
+        }
+    }
+
+    private var allRecords: [SpendingRecord] {
+        store.records
+    }
 
     @State private var filterScope: CardFilterScope = .all
     @State private var selectedBankName: String? = nil
@@ -115,7 +122,7 @@ struct CardVaultView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
                 .padding(.vertical, 8)
-                .onChange(of: filterScope) { _, _ in
+                .onChange(of: filterScope) { _ in
                     if let selected = selectedBankName, !availableBanks.contains(where: { $0.name == selected }) {
                         selectedBankName = nil
                     }
@@ -203,7 +210,7 @@ struct CardVaultView: View {
             .navigationTitle("卡册 (\(filteredCards.count))")
             .searchable(text: $searchText, prompt: "搜索银行、卡名、尾号")
             .toolbar {
-                ToolbarItemGroup(placement: .topBarLeading) {
+                ToolbarItemGroup(placement: .navigationBarLeading) {
                     Button {
                         withAnimation {
                             isReordering = false
@@ -224,7 +231,7 @@ struct CardVaultView: View {
                     }
                 }
 
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     Button {
                         showingOCRImport = true
                     } label: {
@@ -263,7 +270,7 @@ struct CardVaultView: View {
         for (idx, card) in fullList.enumerated() {
             card.sortOrder = idx
         }
-        try? modelContext.save()
+        store.save()
     }
 
     private func bankFilterChip(title: String, count: Int, isSelected: Bool, action: @escaping () -> Void) -> some View {
@@ -287,14 +294,11 @@ struct CardVaultView: View {
     }
 
     private var emptyStateView: some View {
-        ContentUnavailableView {
-            Label(
-                filterScope == .archived ? "暂无已归档卡片" : "还没有收录卡片",
-                systemImage: "creditcard"
-            )
-        } description: {
-            Text(filterScope == .archived ? "归档或已销户的卡片会保存在这里，历史消费统计不会丢失。" : "点击右上角 + 添加你的第一张银行卡，支持自定义卡面与离线截图记账。")
-        } actions: {
+        EmptyStateView(
+            filterScope == .archived ? "暂无已归档卡片" : "还没有收录卡片",
+            systemImage: "creditcard",
+            description: filterScope == .archived ? "归档或已销户的卡片会保存在这里，历史消费统计不会丢失。" : "点击右上角 + 添加你的第一张银行卡，支持自定义卡面与离线截图记账。"
+        ) {
             if filterScope != .archived {
                 Button("添加第一张卡") {
                     showingAddCard = true

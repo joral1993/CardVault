@@ -1,12 +1,11 @@
-import SwiftData
 import SwiftUI
 import UIKit
 
 struct CardDetailView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var store: VaultStore
 
-    @Bindable var card: BankCard
+    let card: BankCard
 
     @State private var showingEdit = false
     @State private var showingManualRecord = false
@@ -58,7 +57,7 @@ struct CardDetailView: View {
                     Button {
                         withAnimation {
                             card.shouldDisplayAsHorizontal.toggle()
-                            try? modelContext.save()
+                            store.save()
                         }
                     } label: {
                         Label(
@@ -262,9 +261,8 @@ struct CardDetailView: View {
                     }
                     .onDelete { offsets in
                         for idx in offsets {
-                            modelContext.delete(periodRecords[idx])
+                            store.deleteRecord(periodRecords[idx])
                         }
-                        try? modelContext.save()
                     }
                     .onMove(perform: movePeriodRecords)
                 }
@@ -284,8 +282,8 @@ struct CardDetailView: View {
             Section {
                 Button {
                     card.isArchived.toggle()
-                    try? modelContext.save()
-                    let latestCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? []
+                    store.save()
+                    let latestCards = store.cards
                     Task { await RepaymentNotificationService.rescheduleFromDefaults(cards: latestCards) }
                 } label: {
                     Label(
@@ -305,7 +303,7 @@ struct CardDetailView: View {
         .navigationTitle(card.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button("编辑") { showingEdit = true }
             }
         }
@@ -325,9 +323,8 @@ struct CardDetailView: View {
             Button("删除卡片及名下所有消费记录", role: .destructive) {
                 KeychainSecretStore.shared.delete(for: card.id)
                 CardFaceStorage.shared.deleteImage(filename: card.customImageFilename)
-                modelContext.delete(card)
-                try? modelContext.save()
-                let latestCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? []
+                store.deleteCard(card)
+                let latestCards = store.cards
                 Task { await RepaymentNotificationService.rescheduleFromDefaults(cards: latestCards) }
                 dismiss()
             }
@@ -353,7 +350,7 @@ struct CardDetailView: View {
         for (idx, rec) in reordered.enumerated() {
             rec.sortOrder = idx
         }
-        try? modelContext.save()
+        store.save()
     }
 
     private func copyText(_ value: String, label: String) {

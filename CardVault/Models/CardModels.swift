@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 enum CardType: String, Codable, CaseIterable, Identifiable {
     case credit
@@ -123,9 +122,8 @@ enum TransactionType: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-@Model
-final class BankCard {
-    @Attribute(.unique) var id: UUID
+final class BankCard: Identifiable, Hashable {
+    var id: UUID
     var bankName: String
     var cardName: String
     var cardTypeRaw: String
@@ -151,7 +149,6 @@ final class BankCard {
     var notes: String
     var createdAt: Date
 
-    @Relationship(deleteRule: .cascade, inverse: \SpendingRecord.card)
     var records: [SpendingRecord]
 
     init(
@@ -247,12 +244,19 @@ final class BankCard {
         get { displayVerticalAsHorizontal ?? false }
         set { displayVerticalAsHorizontal = newValue }
     }
+
+    static func == (lhs: BankCard, rhs: BankCard) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
 }
 
-@Model
-final class SpendingRecord {
-    @Attribute(.unique) var id: UUID
-    var card: BankCard?
+final class SpendingRecord: Identifiable, Hashable {
+    var id: UUID
+    weak var card: BankCard?
     var amountCents: Int64
     var date: Date
     var merchant: String
@@ -346,6 +350,14 @@ final class SpendingRecord {
     var signedAmount: Decimal {
         transactionType == .expense ? amount : -amount
     }
+
+    static func == (lhs: SpendingRecord, rhs: SpendingRecord) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
 }
 
 enum ReminderScheduleType: String, Codable, CaseIterable, Identifiable {
@@ -366,9 +378,8 @@ enum ReminderScheduleType: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-@Model
-final class CardReminder {
-    @Attribute(.unique) var id: UUID
+final class CardReminder: Identifiable, Hashable {
+    var id: UUID
     var title: String
     var detail: String
     var bankName: String
@@ -454,5 +465,13 @@ final class CardReminder {
             }
             return "单次提醒 \(timeText)"
         }
+    }
+
+    static func == (lhs: CardReminder, rhs: CardReminder) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
     }
 }

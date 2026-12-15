@@ -1,8 +1,7 @@
-import SwiftData
 import SwiftUI
 
 struct CardMonthlyDetailView: View {
-    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var store: VaultStore
 
     let card: BankCard
     let year: Int
@@ -99,9 +98,8 @@ struct CardMonthlyDetailView: View {
                     }
                     .onDelete { offsets in
                         for idx in offsets {
-                            modelContext.delete(monthRecords[idx])
+                            store.deleteRecord(monthRecords[idx])
                         }
-                        try? modelContext.save()
                     }
                     .onMove(perform: moveMonthRecords)
                 }
@@ -132,6 +130,6 @@ struct CardMonthlyDetailView: View {
         for (idx, rec) in reordered.enumerated() {
             rec.sortOrder = idx
         }
-        try? modelContext.save()
+        store.save()
     }
 }

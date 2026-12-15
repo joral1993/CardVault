@@ -1,11 +1,10 @@
 import PhotosUI
-import SwiftData
 import SwiftUI
 import UIKit
 
 struct CardFormView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var store: VaultStore
 
     let editingCard: BankCard?
 
@@ -115,7 +114,7 @@ struct CardFormView: View {
                             Text("竖版卡面").tag(true)
                         }
                         .pickerStyle(.segmented)
-                        .onChange(of: isVerticalFace) { _, _ in
+                        .onChange(of: isVerticalFace) { _ in
                             didModifyImage = true
                         }
 
@@ -164,7 +163,7 @@ struct CardFormView: View {
 
                 Section("基础信息") {
                     TextField("银行名称（如：招商银行）", text: $bankName)
-                        .onChange(of: bankName) { _, newValue in
+                        .onChange(of: bankName) { newValue in
                             if editingCard == nil && customImage == nil {
                                 themePresetId = BankPresets.suggestPresetId(for: newValue)
                             }
@@ -244,7 +243,7 @@ struct CardFormView: View {
                     if secretsUnlocked {
                         TextField("完整卡号（加密存入 Keychain）", text: $fullCardNumber)
                             .keyboardType(.numberPad)
-                            .onChange(of: fullCardNumber) { _, newValue in
+                            .onChange(of: fullCardNumber) { newValue in
                                 let digits = newValue.filter(\.isNumber)
                                 if digits.count >= 4 {
                                     lastFourDigits = String(digits.suffix(4))
@@ -293,7 +292,7 @@ struct CardFormView: View {
                 }
             }
             .onAppear { populateIfEditing() }
-            .onChange(of: selectedPhotoItem) { _, newItem in
+            .onChange(of: selectedPhotoItem) { newItem in
                 Task {
                     guard let newItem,
                           let data = try? await newItem.loadTransferable(type: Data.self),
@@ -303,7 +302,7 @@ struct CardFormView: View {
                     didModifyImage = true
                 }
             }
-            .onChange(of: scanCardPhotoItem) { _, newItem in
+            .onChange(of: scanCardPhotoItem) { newItem in
                 guard let newItem else { return }
                 Task { await scanCardFromPhoto(newItem) }
             }
@@ -471,11 +470,12 @@ struct CardFormView: View {
         }
 
         if editingCard == nil {
-            modelContext.insert(card)
+            store.addCard(card)
+        } else {
+            store.save()
         }
 
         do {
-            try modelContext.save()
             if secretsUnlocked {
                 let secret = CardSecretPayload(
                     fullCardNumber: fullCardNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : fullCardNumber.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -484,7 +484,7 @@ struct CardFormView: View {
                 )
                 try KeychainSecretStore.shared.save(secret, for: card.id)
             }
-            let latestCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? []
+            let latestCards = store.cards
             Task { await RepaymentNotificationService.rescheduleFromDefaults(cards: latestCards) }
             dismiss()
         } catch {

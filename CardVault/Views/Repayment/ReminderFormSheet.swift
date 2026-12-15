@@ -1,13 +1,15 @@
-import SwiftData
 import SwiftUI
 
 struct ReminderFormSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var store: VaultStore
 
-    @Query(sort: [SortDescriptor(\BankCard.sortOrder), SortDescriptor(\BankCard.createdAt, order: .reverse)])
-    private var allCards: [BankCard]
-    @Query private var allReminders: [CardReminder]
+    private var allCards: [BankCard] {
+        store.cards.sorted {
+            if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
+            return $0.createdAt > $1.createdAt
+        }
+    }
 
     let editingReminder: CardReminder?
 
@@ -53,7 +55,7 @@ struct ReminderFormSheet: View {
                             Text("\(card.displayTitle) (\(card.lastFourDigits))").tag(Optional(card.id))
                         }
                     }
-                    .onChange(of: selectedCardId) { _, newId in
+                    .onChange(of: selectedCardId) { newId in
                         if let newId, let card = activeCards.first(where: { $0.id == newId }) {
                             bankName = card.bankName
                         }
@@ -175,6 +177,7 @@ struct ReminderFormSheet: View {
             item.targetCount = targetCount
             item.completedCount = min(completedCount, targetCount)
             item.spendingTargetAmount = targetAmount
+            store.save()
         } else {
             let newItem = CardReminder(
                 title: trimmedTitle,
@@ -193,12 +196,10 @@ struct ReminderFormSheet: View {
                 completedCount: min(completedCount, targetCount),
                 spendingTargetAmount: targetAmount
             )
-            modelContext.insert(newItem)
+            store.addReminder(newItem)
         }
 
-        try? modelContext.save()
-        let latest = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? allReminders
-        await RepaymentNotificationService.reschedulePerkReminders(latest)
+        await RepaymentNotificationService.reschedulePerkReminders(store.reminders)
         dismiss()
     }
 }

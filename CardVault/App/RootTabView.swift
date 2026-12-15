@@ -65,7 +65,7 @@ struct RootTabView: View {
                 Task { await requestUnlock() }
             }
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase) { phase in
             switch phase {
             case .active:
                 isInBackground = false

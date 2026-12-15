@@ -2,7 +2,7 @@ name: Build Unsigned iOS IPA
 
 on:
   push:
-    branches: [ main, master, "feat/**" ]
+    branches: [ main, master, ios16, "feat/**" ]
     tags: [ "v*" ]
   workflow_dispatch:
 
@@ -77,7 +77,7 @@ jobs:
       - name: Upload CardVault.ipa Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CardVault-unsigned-ipa
+          name: CardVault-iOS16-unsigned-ipa
           path: CardVault.ipa
           retention-days: 30
 
