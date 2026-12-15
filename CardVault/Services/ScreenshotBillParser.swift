@@ -67,8 +67,11 @@ struct ScreenshotBillParser {
     ]
 
     private static let uiFillerTokens: [String] = [
-        "交易成功", "支付成功", "已入账", "已记账", "消费入账", "人民币", "CNY", "RMB",
-        "银联消费", "网上支付", "跨行消费", "刷卡金", "账单查询", "收支明细", "消费", "转账"
+        "交易成功", "支付成功", "已入账", "已记账", "消费入账", "银联消费", "网上支付", "账单查询", "收支明细"
+    ]
+
+    private static let standaloneFillerTokens: Set<String> = [
+        "人民币", "CNY", "RMB", "跨行消费", "刷卡金", "消费", "转账", "账单查询", "收支", "收支明细"
     ]
 
     private static let pageHeaderNoise: Set<String> = [
@@ -529,6 +532,7 @@ struct ScreenshotBillParser {
             .filter { idx, token in
                 let trimmed = token.trimmingCharacters(in: .punctuationCharacters.union(.symbols))
                 guard !trimmed.isEmpty else { return false }
+                if standaloneFillerTokens.contains(trimmed) { return false }
                 if idx == 0 && iconBadges.contains(trimmed) { return false }
                 let hasChinese = trimmed.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
                 if hasChinese { return true }
