@@ -214,7 +214,7 @@ struct StatsView: View {
                                                     .font(.caption2)
                                                     .padding(.horizontal, 5)
                                                     .padding(.vertical, 1)
-                                                    .background(.secondary.opacity(0.2), in: Capsule())
+                                                    .background(Color.secondary.opacity(0.2), in: Capsule())
                                             }
                                         }
                                         Text("尾号 \(item.card.lastFourDigits) · \(item.recordCount) 笔")

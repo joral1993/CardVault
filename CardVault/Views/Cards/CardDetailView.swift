@@ -161,7 +161,7 @@ struct CardDetailView: View {
                                     .font(.caption2)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(.red.opacity(0.15), in: Capsule())
+                                    .background(Color.red.opacity(0.15), in: Capsule())
                                     .foregroundStyle(.red)
                             }
                         }

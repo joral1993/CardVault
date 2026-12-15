@@ -91,7 +91,7 @@ struct CardFaceView: View {
                 BankPresets.preset(for: themePresetId).gradient
                     .overlay(
                         Circle()
-                            .fill(.white.opacity(0.08))
+                            .fill(Color.white.opacity(0.08))
                             .scaleEffect(1.4)
                             .offset(x: 90, y: -70)
                     )
@@ -107,7 +107,7 @@ struct CardFaceView: View {
                         if !cardName.isEmpty {
                             Text(cardName)
                                 .font(compact ? .caption2 : .caption)
-                                .foregroundStyle(.white.opacity(0.85))
+                                .foregroundStyle(Color.white.opacity(0.85))
                                 .lineLimit(1)
                         }
                     }
@@ -116,7 +116,7 @@ struct CardFaceView: View {
                         .font(.system(size: compact ? 9 : 11, weight: .semibold))
                         .padding(.horizontal, compact ? 6 : 8)
                         .padding(.vertical, 3)
-                        .background(.white.opacity(0.22), in: Capsule())
+                        .background(Color.white.opacity(0.22), in: Capsule())
                         .foregroundStyle(.white)
                 }
 
@@ -132,7 +132,7 @@ struct CardFaceView: View {
                         if let expiry = expiryDisplay, !expiry.isEmpty, !compact {
                             Text("VALID \(expiry)")
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .foregroundStyle(.white.opacity(0.8))
+                                .foregroundStyle(Color.white.opacity(0.8))
                         }
                     }
 
@@ -144,12 +144,12 @@ struct CardFaceView: View {
                                 .font(.caption2.bold())
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(.black.opacity(0.32), in: Capsule())
+                                .background(Color.black.opacity(0.32), in: Capsule())
                                 .foregroundStyle(.white)
                         }
                         Text(network.shortBadge)
                             .font(.system(size: compact ? 10 : 13, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.95))
+                            .foregroundStyle(Color.white.opacity(0.95))
                     }
                 }
             }
@@ -160,7 +160,7 @@ struct CardFaceView: View {
         .clipShape(RoundedRectangle(cornerRadius: compact ? 12 : 18, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: compact ? 12 : 18, style: .continuous)
-                .stroke(.white.opacity(0.22), lineWidth: 1)
+                .stroke(Color.white.opacity(0.22), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.16), radius: compact ? 4 : 8, x: 0, y: 4)
     }
