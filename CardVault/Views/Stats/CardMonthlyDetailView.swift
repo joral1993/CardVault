@@ -15,12 +15,11 @@ struct CardMonthlyDetailView: View {
         let interval = SpendingStatsEngine.monthInterval(year: year, month: month)
         return card.records
             .filter { $0.date >= interval.start && $0.date < interval.end }
-            .sorted { lhs, rhs in
-                let lo = lhs.sortOrder ?? Int.max
-                let ro = rhs.sortOrder ?? Int.max
-                if lo != ro { return lo < ro }
-                return lhs.date > rhs.date
-            }
+            .sorted(by: SpendingRecord.compareDisplayOrder)
+    }
+
+    private var hasManualRecordOrder: Bool {
+        monthRecords.contains { $0.sortOrder != nil }
     }
 
     private var expenseTotal: Decimal {
@@ -106,9 +105,15 @@ struct CardMonthlyDetailView: View {
                     .onMove(perform: moveMonthRecords)
                 }
             } header: {
-                HStack {
+                HStack(spacing: 12) {
                     Text("\(year)年\(month)月收支明细（共 \(monthRecords.count) 笔）")
                     Spacer()
+                    if hasManualRecordOrder && !isReorderingRecords {
+                        Button("按日期排序") {
+                            resetMonthRecordsOrder()
+                        }
+                        .font(.caption)
+                    }
                     if monthRecords.count > 1 {
                         Button(isReorderingRecords ? "完成" : "调整顺序") {
                             withAnimation { isReorderingRecords.toggle() }
@@ -123,6 +128,15 @@ struct CardMonthlyDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editingRecord) { rec in
             ManualRecordSheet(editingRecord: rec)
+        }
+    }
+
+    private func resetMonthRecordsOrder() {
+        withAnimation {
+            for rec in monthRecords {
+                rec.sortOrder = nil
+            }
+            try? modelContext.save()
         }
     }
 

@@ -76,4 +76,31 @@ final class SpendingStatsEngineTests: XCTestCase {
         XCTAssertEqual(trend[3].month, 10)
         XCTAssertEqual(trend[3].totalAmount, 150)
     }
+
+    @MainActor
+    func testRecordDisplayOrderingDefaultsToDateDescAndPlacesNewlyImportedOnTop() throws {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: BankCard.self, SpendingRecord.self, configurations: config)
+        let context = container.mainContext
+
+        let card = BankCard(bankName: "工商银行", cardName: "苏州中心联名卡", lastFourDigits: "8648")
+        context.insert(card)
+        let t1 = Date(timeIntervalSince1970: 1_700_000_000)
+        let t2 = Date(timeIntervalSince1970: 1_700_000_100)
+
+        let olderDate = SpendingRecord(card: card, amount: 10, date: date(2026, 12, 1), merchant: "旧日期", createdAt: t1)
+        let sameDayOldImport = SpendingRecord(card: card, amount: 20, date: date(2026, 12, 4), merchant: "同日旧导入", createdAt: t1)
+        let sameDayNewImport = SpendingRecord(card: card, amount: 30, date: date(2026, 12, 4), merchant: "同日新导入", createdAt: t2)
+        [olderDate, sameDayOldImport, sameDayNewImport].forEach { context.insert($0) }
+        try context.save()
+
+        let defaultSorted = [olderDate, sameDayOldImport, sameDayNewImport].sorted(by: SpendingRecord.compareDisplayOrder)
+        XCTAssertEqual(defaultSorted.map(\.merchant), ["同日新导入", "同日旧导入", "旧日期"])
+
+        olderDate.sortOrder = 0
+        sameDayOldImport.sortOrder = 1
+        sameDayNewImport.sortOrder = nil
+        let afterManualSorted = [olderDate, sameDayOldImport, sameDayNewImport].sorted(by: SpendingRecord.compareDisplayOrder)
+        XCTAssertEqual(afterManualSorted.map(\.merchant), ["同日新导入", "旧日期", "同日旧导入"])
+    }
 }

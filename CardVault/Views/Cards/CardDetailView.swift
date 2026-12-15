@@ -31,12 +31,11 @@ struct CardDetailView: View {
         let interval = currentPeriodInterval
         return card.records
             .filter { $0.date >= interval.start && $0.date < interval.end }
-            .sorted { lhs, rhs in
-                let lo = lhs.sortOrder ?? Int.max
-                let ro = rhs.sortOrder ?? Int.max
-                if lo != ro { return lo < ro }
-                return lhs.date > rhs.date
-            }
+            .sorted(by: SpendingRecord.compareDisplayOrder)
+    }
+
+    private var hasManualRecordOrder: Bool {
+        periodRecords.contains { $0.sortOrder != nil }
     }
 
     private var periodTotals: (expense: Decimal, income: Decimal) {
@@ -269,9 +268,15 @@ struct CardDetailView: View {
                     .onMove(perform: movePeriodRecords)
                 }
             } header: {
-                HStack {
+                HStack(spacing: 12) {
                     Text("消费明细")
                     Spacer()
+                    if hasManualRecordOrder && !isReorderingRecords {
+                        Button("按日期排序") {
+                            resetPeriodRecordsOrder()
+                        }
+                        .font(.caption)
+                    }
                     if periodRecords.count > 1 {
                         Button(isReorderingRecords ? "完成" : "调整顺序") {
                             withAnimation { isReorderingRecords.toggle() }
@@ -344,6 +349,15 @@ struct CardDetailView: View {
                     .padding(.bottom, 16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+    }
+
+    private func resetPeriodRecordsOrder() {
+        withAnimation {
+            for rec in periodRecords {
+                rec.sortOrder = nil
+            }
+            try? modelContext.save()
         }
     }
 
