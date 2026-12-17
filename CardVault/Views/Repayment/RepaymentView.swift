@@ -251,75 +251,80 @@ struct RepaymentView: View {
                 } else {
                     ForEach(filteredFeedItems) { item in
                         let isAdded = addedTemplateIds.contains(item.id)
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(alignment: .top) {
-                                Text(item.title)
-                                    .font(.subheadline.bold())
-                                Spacer()
-                                Button {
-                                    Task { await addRemotePerkAsReminder(item) }
-                                } label: {
-                                    Text(isAdded ? "已提醒" : "+ 提醒")
-                                        .font(.caption2.bold())
-                                }
-                                .buttonStyle(.bordered)
-                                .tint(isAdded ? .secondary : .accentColor)
-                                .disabled(isAdded)
+                        NavigationLink {
+                            PerkFeedDetailView(item: item, isAdded: isAdded) {
+                                await addRemotePerkAsReminder(item)
                             }
-
-                            HStack(spacing: 6) {
-                                ForEach(item.parsedChannels.prefix(3)) { ch in
-                                    Text(ch.displayName)
-                                        .font(.caption2.bold())
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(channelColor(ch).opacity(0.14), in: Capsule())
-                                        .foregroundStyle(channelColor(ch))
-                                }
-                                ForEach(item.bankNames.prefix(2), id: \.self) { bank in
-                                    Text(bank)
-                                        .font(.caption2)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.secondary.opacity(0.12), in: Capsule())
-                                        .foregroundStyle(.secondary)
-                                }
-                                ForEach(item.cities.prefix(2), id: \.self) { city in
-                                    Text(city)
-                                        .font(.caption2)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.orange.opacity(0.14), in: Capsule())
-                                        .foregroundStyle(.orange)
-                                }
-                            }
-
-                            if !item.summary.isEmpty && item.summary != item.title {
-                                Text(item.summary)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(3)
-                            }
-
-                            HStack {
-                                Text(item.sourceName)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                if let pub = item.publishedAt {
-                                    Text("· \(pub.formatted(date: .abbreviated, time: .shortened))")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if let link = item.linkURL, let url = URL(string: link) {
-                                    Button("查看原文") {
-                                        openURL(url)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(alignment: .top, spacing: 8) {
+                                    Text(item.title)
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(2)
+                                    Spacer(minLength: 4)
+                                    Button {
+                                        Task { await addRemotePerkAsReminder(item) }
+                                    } label: {
+                                        Text(isAdded ? "已提醒" : "+ 提醒")
+                                            .font(.caption2.bold())
                                     }
-                                    .font(.caption2.bold())
+                                    .buttonStyle(.bordered)
+                                    .tint(isAdded ? .secondary : .accentColor)
+                                    .disabled(isAdded)
+                                }
+
+                                HStack(spacing: 6) {
+                                    ForEach(item.parsedChannels.prefix(3)) { ch in
+                                        Text(ch.displayName)
+                                            .font(.caption2.bold())
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(channelColor(ch).opacity(0.14), in: Capsule())
+                                            .foregroundStyle(channelColor(ch))
+                                    }
+                                    ForEach(item.bankNames.prefix(2), id: \.self) { bank in
+                                        Text(bank)
+                                            .font(.caption2)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Color.secondary.opacity(0.12), in: Capsule())
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    ForEach(item.cities.prefix(2), id: \.self) { city in
+                                        Text(city)
+                                            .font(.caption2)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Color.orange.opacity(0.14), in: Capsule())
+                                            .foregroundStyle(.orange)
+                                    }
+                                }
+
+                                if !item.summary.isEmpty && item.summary != item.title {
+                                    Text(item.summary)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+
+                                HStack {
+                                    Text(item.sourceName)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                    if let pub = item.publishedAt {
+                                        Text("· \(pub.formatted(date: .abbreviated, time: .shortened))")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text("查看详情")
+                                        .font(.caption2)
+                                        .foregroundStyle(Color.accentColor)
                                 }
                             }
+                            .padding(.vertical, 4)
                         }
-                        .padding(.vertical, 4)
                     }
                 }
             }

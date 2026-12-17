@@ -94,11 +94,69 @@ final class PerkFeedService {
     static let defaultSources: [PerkFeedSource] = [
         PerkFeedSource(
             id: "cardvault_github_feed",
-            name: "CardVault 每日羊毛源 (国内高速 CDN)",
+            name: "CardVault 每日聚合源 (精选+飞客+值得买)",
             urlString: "https://cdn.jsdelivr.net/gh/joral1993/CardVault@main/feeds/perks-feed.json",
             kind: .json,
             isEnabled: true
+        ),
+        PerkFeedSource(
+            id: "flyert_creditcard_rss",
+            name: "飞客茶馆 · 信用卡优惠 (RSSHub)",
+            urlString: "https://rsshub.app/flyert/preferential/creditcard",
+            kind: .rss,
+            isEnabled: true
+        ),
+        PerkFeedSource(
+            id: "smzdm_lijian_rss",
+            name: "什么值得买 · 银行/支付宝立减 (RSSHub)",
+            urlString: "https://rsshub.app/smzdm/keyword/%E7%AB%8B%E5%87%8F",
+            kind: .rss,
+            isEnabled: true
+        ),
+        PerkFeedSource(
+            id: "xhs_perks_rss",
+            name: "小红书 · 信用卡与支付立减 (RSSHub)",
+            urlString: "https://rsshub.app/xiaohongshu/search/%E4%BF%A1%E7%94%A8%E5%8D%A1%E7%AB%8B%E5%87%8F",
+            kind: .rss,
+            isEnabled: true
         )
+    ]
+
+    static let recommendedPresets: [PerkFeedSource] = [
+        PerkFeedSource(
+            id: "flyert_creditcard_rss",
+            name: "飞客茶馆 · 信用卡优惠 (RSSHub)",
+            urlString: "https://rsshub.app/flyert/preferential/creditcard",
+            kind: .rss,
+            isEnabled: true
+        ),
+        PerkFeedSource(
+            id: "xhs_perks_rss",
+            name: "小红书 · 信用卡与支付立减 (RSSHub)",
+            urlString: "https://rsshub.app/xiaohongshu/search/%E4%BF%A1%E7%94%A8%E5%8D%A1%E7%AB%8B%E5%87%8F",
+            kind: .rss,
+            isEnabled: true
+        ),
+        PerkFeedSource(
+            id: "xhs_alipay_rss",
+            name: "小红书 · 支付宝/云闪付还款立减 (RSSHub)",
+            urlString: "https://rsshub.app/xiaohongshu/search/%E6%94%AF%E4%BB%98%E5%AE%9D%E8%BF%98%E6%AC%BE%E7%AB%8B%E5%87%8F",
+            kind: .rss,
+            isEnabled: true
+        ),
+        PerkFeedSource(
+            id: "smzdm_lijian_rss",
+            name: "什么值得买 · 银行/支付宝立减 (RSSHub)",
+            urlString: "https://rsshub.app/smzdm/keyword/%E7%AB%8B%E5%87%8F",
+            kind: .rss,
+            isEnabled: true
+        )
+    ]
+
+    private static let rssHubFallbackHosts: [String] = [
+        "https://rsshub.app",
+        "https://rsshub.rssforever.com",
+        "https://hub.slarker.me"
     ]
 
     private static let defaultFeedFallbackURLs: [String] = [
@@ -269,6 +327,11 @@ final class PerkFeedService {
         let beforeCount = decoded.count
         decoded.removeAll { $0.id == "smzdm_youhui_rss" }
         if decoded.count != beforeCount { migrated = true }
+        // Auto-add Flyert / SMZDM / XHS default sources for existing installs upgrading to this version
+        for preset in Self.defaultSources where !decoded.contains(where: { $0.id == preset.id }) {
+            decoded.append(preset)
+            migrated = true
+        }
         if decoded.isEmpty {
             decoded = Self.defaultSources
             migrated = true
@@ -341,14 +404,18 @@ final class PerkFeedService {
 
         for source in sources {
             let candidateURLs: [String]
+            let trimmedURL = source.urlString.trimmingCharacters(in: .whitespacesAndNewlines)
             if source.id == "cardvault_github_feed" {
-                var urls = [source.urlString.trimmingCharacters(in: .whitespacesAndNewlines)]
+                var urls = [trimmedURL]
                 for fallback in Self.defaultFeedFallbackURLs where !urls.contains(fallback) {
                     urls.append(fallback)
                 }
                 candidateURLs = urls
+            } else if trimmedURL.hasPrefix("https://rsshub.app/") {
+                let path = String(trimmedURL.dropFirst("https://rsshub.app".count))
+                candidateURLs = Self.rssHubFallbackHosts.map { $0 + path }
             } else {
-                candidateURLs = [source.urlString.trimmingCharacters(in: .whitespacesAndNewlines)]
+                candidateURLs = [trimmedURL]
             }
 
             var sourceSucceeded = false

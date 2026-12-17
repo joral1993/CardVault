@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var allCards: [BankCard]
+    @Query private var allReminders: [CardReminder]
 
     @AppStorage("appLockEnabled") private var appLockEnabled = false
     @AppStorage("repaymentReminderEnabled") private var repaymentReminderEnabled = false
@@ -342,6 +343,7 @@ struct SettingsView: View {
         do {
             let data = try BackupService.exportBackup(
                 cards: allCards,
+                reminders: allReminders,
                 includeSecrets: exportIncludeSecrets,
                 passphrase: exportPassphrase.isEmpty ? nil : exportPassphrase
             )
@@ -388,11 +390,15 @@ struct SettingsView: View {
                 context: modelContext
             )
             let latestCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? []
-            Task { await RepaymentNotificationService.rescheduleFromDefaults(cards: latestCards) }
+            let latestReminders = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? []
+            Task {
+                await RepaymentNotificationService.rescheduleFromDefaults(cards: latestCards)
+                await RepaymentNotificationService.reschedulePerkReminders(latestReminders)
+            }
             showingImportConfirm = false
             showAlert(
                 title: "恢复成功",
-                message: "已导入 \(summary.cardsImported) 张卡片、\(summary.recordsImported) 条消费记录。"
+                message: "已导入 \(summary.cardsImported) 张卡片、\(summary.recordsImported) 条消费记录、\(summary.remindersImported) 条提醒。"
             )
         } catch {
             showAlert(title: "恢复失败", message: error.localizedDescription)
@@ -401,11 +407,11 @@ struct SettingsView: View {
 
     private func runManualAutoBackup() {
         do {
-            if let url = try AutoBackupService.shared.performBackupIfNeeded(cards: allCards, force: true) {
+            if let url = try AutoBackupService.shared.performBackupIfNeeded(cards: allCards, reminders: allReminders, force: true) {
                 localAutoBackups = AutoBackupService.shared.listLocalBackups()
-                showAlert(title: "自动备份成功", message: "已保存到本地 AutoBackups/\(url.lastPathComponent)。")
+                showAlert(title: "自动备份成功", message: "已保存到本地 AutoBackups/\(url.lastPathComponent)（含卡片、账单与提醒）。")
             } else {
-                showAlert(title: "暂无需备份", message: "请先在「卡册」中添加至少一张卡片。")
+                showAlert(title: "暂无需备份", message: "请先在「卡册」中添加至少一张卡片或提醒。")
             }
         } catch {
             showAlert(title: "自动备份失败", message: error.localizedDescription)

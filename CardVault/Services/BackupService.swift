@@ -37,6 +37,28 @@ struct BackupPayload: Codable {
     let exportedAt: Date
     let includesSecrets: Bool
     let cards: [BackupCardDTO]
+    let reminders: [BackupReminderDTO]?
+}
+
+struct BackupReminderDTO: Codable {
+    let id: UUID
+    let title: String
+    let detail: String
+    let bankName: String
+    let cardId: UUID?
+    let scheduleTypeRaw: String
+    let weekday: Int
+    let dayOfMonth: Int
+    let monthOfYear: Int
+    let onceDate: Date?
+    let hour: Int
+    let minute: Int
+    let isEnabled: Bool
+    let targetCount: Int
+    let completedCount: Int
+    let spendingTargetCents: Int64?
+    let templateId: String?
+    let createdAt: Date
 }
 
 struct BackupCardDTO: Codable {
@@ -87,6 +109,7 @@ struct BackupRecordDTO: Codable {
 struct RestoreSummary {
     let cardsImported: Int
     let recordsImported: Int
+    let remindersImported: Int
 }
 
 final class BackupService {
@@ -94,6 +117,7 @@ final class BackupService {
 
     static func exportBackup(
         cards: [BankCard],
+        reminders: [CardReminder] = [],
         includeSecrets: Bool,
         passphrase: String?,
         secretStore: SecretStoring = KeychainSecretStore.shared,
@@ -156,7 +180,35 @@ final class BackupService {
             )
         }
 
-        let payload = BackupPayload(exportedAt: Date(), includesSecrets: includeSecrets, cards: cardDTOs)
+        let reminderDTOs: [BackupReminderDTO] = reminders.map { rem in
+            BackupReminderDTO(
+                id: rem.id,
+                title: rem.title,
+                detail: rem.detail,
+                bankName: rem.bankName,
+                cardId: rem.cardId,
+                scheduleTypeRaw: rem.scheduleTypeRaw,
+                weekday: rem.weekday,
+                dayOfMonth: rem.dayOfMonth,
+                monthOfYear: rem.monthOfYear,
+                onceDate: rem.onceDate,
+                hour: rem.hour,
+                minute: rem.minute,
+                isEnabled: rem.isEnabled,
+                targetCount: rem.targetCount,
+                completedCount: rem.completedCount,
+                spendingTargetCents: rem.spendingTargetCents,
+                templateId: rem.templateId,
+                createdAt: rem.createdAt
+            )
+        }
+
+        let payload = BackupPayload(
+            exportedAt: Date(),
+            includesSecrets: includeSecrets,
+            cards: cardDTOs,
+            reminders: reminderDTOs
+        )
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let rawPayloadData = try encoder.encode(payload)
@@ -239,6 +291,7 @@ final class BackupService {
     ) throws -> RestoreSummary {
         let existingCards = (try? context.fetch(FetchDescriptor<BankCard>())) ?? []
         let existingRecords = (try? context.fetch(FetchDescriptor<SpendingRecord>())) ?? []
+        let existingReminders = (try? context.fetch(FetchDescriptor<CardReminder>())) ?? []
 
         if mode == .replaceAll {
             for card in existingCards {
@@ -246,14 +299,19 @@ final class BackupService {
                 faceStorage.deleteImage(filename: card.customImageFilename)
                 context.delete(card)
             }
+            for rem in existingReminders {
+                context.delete(rem)
+            }
             try context.save()
         }
 
         var cardsById = Dictionary(uniqueKeysWithValues: (mode == .replaceAll ? [] : existingCards).map { ($0.id, $0) })
         var recordIds = Set((mode == .replaceAll ? [] : existingRecords).map(\.id))
+        var remindersById = Dictionary(uniqueKeysWithValues: (mode == .replaceAll ? [] : existingReminders).map { ($0.id, $0) })
 
         var cardsCount = 0
         var recordsCount = 0
+        var remindersCount = 0
 
         for dto in payload.cards {
             let targetCard: BankCard
@@ -349,8 +407,53 @@ final class BackupService {
             }
         }
 
+        for rdto in payload.reminders ?? [] {
+            if let existing = remindersById[rdto.id] {
+                existing.title = rdto.title
+                existing.detail = rdto.detail
+                existing.bankName = rdto.bankName
+                existing.cardId = rdto.cardId
+                existing.scheduleTypeRaw = rdto.scheduleTypeRaw
+                existing.weekday = rdto.weekday
+                existing.dayOfMonth = rdto.dayOfMonth
+                existing.monthOfYear = rdto.monthOfYear
+                existing.onceDate = rdto.onceDate
+                existing.hour = rdto.hour
+                existing.minute = rdto.minute
+                existing.isEnabled = rdto.isEnabled
+                existing.targetCount = rdto.targetCount
+                existing.completedCount = rdto.completedCount
+                existing.spendingTargetCents = rdto.spendingTargetCents
+                existing.templateId = rdto.templateId
+            } else {
+                let newRem = CardReminder(
+                    id: rdto.id,
+                    title: rdto.title,
+                    detail: rdto.detail,
+                    bankName: rdto.bankName,
+                    cardId: rdto.cardId,
+                    scheduleType: ReminderScheduleType(rawValue: rdto.scheduleTypeRaw) ?? .monthly,
+                    weekday: rdto.weekday,
+                    dayOfMonth: rdto.dayOfMonth,
+                    monthOfYear: rdto.monthOfYear,
+                    onceDate: rdto.onceDate,
+                    hour: rdto.hour,
+                    minute: rdto.minute,
+                    isEnabled: rdto.isEnabled,
+                    targetCount: rdto.targetCount,
+                    completedCount: rdto.completedCount,
+                    spendingTargetAmount: rdto.spendingTargetCents.map { Decimal($0) / 100 },
+                    templateId: rdto.templateId,
+                    createdAt: rdto.createdAt
+                )
+                context.insert(newRem)
+                remindersById[rdto.id] = newRem
+            }
+            remindersCount += 1
+        }
+
         try context.save()
-        return RestoreSummary(cardsImported: cardsCount, recordsImported: recordsCount)
+        return RestoreSummary(cardsImported: cardsCount, recordsImported: recordsCount, remindersImported: remindersCount)
     }
 
     private static func randomSalt(length: Int) -> Data {

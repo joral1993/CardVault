@@ -41,8 +41,15 @@ struct PerkFeedSettingsSheet: View {
                     .onDelete { offsets in
                         sources.remove(atOffsets: offsets)
                     }
+
+                    Button("恢复默认订阅源（含小红书 / 飞客 / 值得买）") {
+                        sources = PerkFeedService.defaultSources
+                    }
+                    .font(.caption)
                 } header: {
                     Text("已配置的订阅源（支持 JSON / RSS）")
+                } footer: {
+                    Text("小红书、飞客、什么值得买通过公开 RSSHub 节点自动容错拉取；如遇公共节点限流，仍会自动展示每日精选与最近缓存，也可在下方填入你自建的 RSSHub 链接。")
                 }
 
                 Section("新增自定义订阅源（如 RSSHub / 值得买 / 飞客 RSS）") {

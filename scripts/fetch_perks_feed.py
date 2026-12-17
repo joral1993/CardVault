@@ -21,9 +21,20 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parent.parent
 OUTPUT_PATH = ROOT_DIR / "feeds" / "perks-feed.json"
 
+RSSHUB_MIRRORS = [
+    "https://rsshub.app",
+    "https://rsshub.rssforever.com",
+    "https://hub.slarker.me",
+]
+
 RSS_SOURCES = [
+    ("飞客茶馆", "{mirror}/flyert/preferential/creditcard"),
+    ("什么值得买·信用卡", "{mirror}/smzdm/keyword/%E4%BF%A1%E7%94%A8%E5%8D%A1"),
+    ("什么值得买·立减", "{mirror}/smzdm/keyword/%E7%AB%8B%E5%87%8F"),
+    ("什么值得买·云闪付", "{mirror}/smzdm/keyword/%E4%BA%91%E9%97%AA%E4%BB%98"),
+    ("什么值得买·支付宝", "{mirror}/smzdm/keyword/%E6%94%AF%E4%BB%98%E5%AE%9D"),
+    ("小红书·羊毛", "{mirror}/xiaohongshu/search/%E4%BF%A1%E7%94%A8%E5%8D%A1%E7%AB%8B%E5%87%8F"),
     ("什么值得买", "https://feed.smzdm.com/"),
-    ("什么值得买优惠", "https://feed.smzdm.com/youhui/"),
 ]
 
 BANK_KEYWORDS = {
@@ -251,22 +262,37 @@ def parse_pub_date(raw: str | None) -> str:
         return now_iso
 
 
-def fetch_rss_items(source_name: str, url: str) -> list[dict]:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (compatible; CardVaultFeedBot/1.0; +https://github.com/joral1993/CardVault)"
-        },
+def fetch_rss_items(source_name: str, url_template: str) -> list[dict]:
+    urls = (
+        [url_template.format(mirror=m) for m in RSSHUB_MIRRORS]
+        if "{mirror}" in url_template
+        else [url_template]
     )
+    xml_bytes = None
+    for url in urls:
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if resp.status == 200:
+                    xml_bytes = resp.read()
+                    break
+        except Exception as exc:
+            print(f"[warn] skip {source_name} ({url}): {exc}")
+            continue
+
+    if not xml_bytes:
+        return []
+
     items: list[dict] = []
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            if resp.status != 200:
-                return []
-            xml_bytes = resp.read()
         root = ET.fromstring(xml_bytes)
     except Exception as exc:
-        print(f"[warn] skip {source_name} ({url}): {exc}")
+        print(f"[warn] invalid xml from {source_name}: {exc}")
         return []
 
     for node in root.findall(".//item")[:80]:

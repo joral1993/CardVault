@@ -129,8 +129,10 @@ struct RootTabView: View {
     @MainActor
     private func runScheduledTasksIfNeeded(forceBackup: Bool, forceFeedSync: Bool, showBanner: Bool = false) async {
         let cards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? []
+        let reminders = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? []
         let result = await DailyBackgroundSyncManager.shared.runDailyTasks(
             cards: cards,
+            reminders: reminders,
             forceBackup: forceBackup,
             forceFeedSync: forceFeedSync
         )

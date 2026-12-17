@@ -87,6 +87,7 @@ final class AutoBackupService {
     @discardableResult
     func performBackupIfNeeded(
         cards: [BankCard],
+        reminders: [CardReminder] = [],
         force: Bool = false,
         now: Date = Date(),
         calendar: Calendar = .current,
@@ -96,13 +97,14 @@ final class AutoBackupService {
         guard force || shouldRunBackup(now: now, calendar: calendar) else {
             return nil
         }
-        guard !cards.isEmpty else {
+        guard !cards.isEmpty || !reminders.isEmpty else {
             return nil
         }
 
         try FileManager.default.createDirectory(at: backupDirURL, withIntermediateDirectories: true)
         let data = try BackupService.exportBackup(
             cards: cards,
+            reminders: reminders,
             includeSecrets: false,
             passphrase: nil,
             secretStore: secretStore,

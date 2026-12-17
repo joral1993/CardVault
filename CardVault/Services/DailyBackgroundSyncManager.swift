@@ -42,12 +42,13 @@ final class DailyBackgroundSyncManager {
     @MainActor
     func runDailyTasks(
         cards: [BankCard],
+        reminders: [CardReminder] = [],
         forceBackup: Bool = false,
         forceFeedSync: Bool = false
     ) async -> (didBackup: Bool, feedResult: PerkFeedSyncResult?) {
         var didBackup = false
         if forceBackup || AutoBackupService.shared.shouldRunBackup() {
-            if let _ = try? AutoBackupService.shared.performBackupIfNeeded(cards: cards, force: forceBackup) {
+            if let _ = try? AutoBackupService.shared.performBackupIfNeeded(cards: cards, reminders: reminders, force: forceBackup) {
                 didBackup = true
             }
         }
@@ -76,7 +77,8 @@ final class DailyBackgroundSyncManager {
         let workTask = Task { @MainActor in
             let context = modelContainer.mainContext
             let cards = (try? context.fetch(FetchDescriptor<BankCard>())) ?? []
-            _ = await runDailyTasks(cards: cards, forceBackup: false, forceFeedSync: false)
+            let reminders = (try? context.fetch(FetchDescriptor<CardReminder>())) ?? []
+            _ = await runDailyTasks(cards: cards, reminders: reminders, forceBackup: false, forceFeedSync: false)
             task.setTaskCompleted(success: true)
         }
 
