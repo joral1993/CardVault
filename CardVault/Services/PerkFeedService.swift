@@ -94,17 +94,147 @@ final class PerkFeedService {
     static let defaultSources: [PerkFeedSource] = [
         PerkFeedSource(
             id: "cardvault_github_feed",
-            name: "CardVault 每日羊毛源 (GitHub)",
-            urlString: "https://raw.githubusercontent.com/joral1993/CardVault/main/feeds/perks-feed.json",
+            name: "CardVault 每日羊毛源 (国内高速 CDN)",
+            urlString: "https://cdn.jsdelivr.net/gh/joral1993/CardVault@main/feeds/perks-feed.json",
             kind: .json,
             isEnabled: true
+        )
+    ]
+
+    private static let defaultFeedFallbackURLs: [String] = [
+        "https://cdn.jsdelivr.net/gh/joral1993/CardVault@main/feeds/perks-feed.json",
+        "https://fastly.jsdelivr.net/gh/joral1993/CardVault@main/feeds/perks-feed.json",
+        "https://raw.githubusercontent.com/joral1993/CardVault/main/feeds/perks-feed.json"
+    ]
+
+    static let builtInFallbackItems: [RemotePerkItem] = [
+        RemotePerkItem(
+            id: "curated_alipay_repay_daily",
+            title: "支付宝 · 区域银行卡信用卡还款立减",
+            summary: "支付宝搜「信用卡还款」领区域银行卡还款立减券（多地区农行/工行/建行/交行/中行储蓄卡还款满减 2~15 元），每日 0 点/10 点刷新名额。",
+            bankNames: ["农业银行", "工商银行", "建设银行", "交通银行", "中国银行"],
+            channels: ["alipay", "city", "bank"],
+            cities: [],
+            sourceName: "精选常驻",
+            linkURL: nil,
+            publishedAt: nil,
+            scheduleType: "monthly",
+            weekday: 6,
+            dayOfMonth: 1,
+            hour: 9,
+            minute: 58
         ),
-        PerkFeedSource(
-            id: "smzdm_youhui_rss",
-            name: "什么值得买优惠 RSS",
-            urlString: "https://feed.smzdm.com/youhui/",
-            kind: .rss,
-            isEnabled: true
+        RemotePerkItem(
+            id: "curated_alipay_pay_discount",
+            title: "支付宝 · 银行卡消费 / 碰一下 / 收款立减",
+            summary: "支付宝搜「银行卡优惠」查看各行消费立减与收款码/碰一下随机立减（含储蓄卡与信用卡叠加券），付款前先领券再支付。",
+            bankNames: [],
+            channels: ["alipay", "bank"],
+            cities: [],
+            sourceName: "精选常驻",
+            linkURL: nil,
+            publishedAt: nil,
+            scheduleType: "weekly",
+            weekday: 6,
+            dayOfMonth: 1,
+            hour: 9,
+            minute: 55
+        ),
+        RemotePerkItem(
+            id: "curated_unionpay_local_coupon",
+            title: "云闪付 · 银行卡立减 & 城市区域消费券",
+            summary: "云闪付 App → 首页「本地精彩 / 政府消费券 / U惠」领取本市银行卡满减券与 62VIP 月度回血券，支持叠加多张银行卡。",
+            bankNames: [],
+            channels: ["unionpay", "city", "bank"],
+            cities: [],
+            sourceName: "精选常驻",
+            linkURL: nil,
+            publishedAt: nil,
+            scheduleType: "weekly",
+            weekday: 6,
+            dayOfMonth: 1,
+            hour: 9,
+            minute: 58
+        ),
+        RemotePerkItem(
+            id: "curated_abc_city_zone",
+            title: "农业银行 · 城市本地专区（掌银热门活动）",
+            summary: "打开农行掌银 → 切换持卡城市 → 信用卡/本地优惠专区，查看各城市专属高端卡返现、本地商超加油立减、数币红包与区域达标礼。",
+            bankNames: ["农业银行"],
+            channels: ["bank", "city"],
+            cities: [],
+            sourceName: "精选常驻",
+            linkURL: nil,
+            publishedAt: nil,
+            scheduleType: "monthly",
+            weekday: 6,
+            dayOfMonth: 1,
+            hour: 10,
+            minute: 0
+        ),
+        RemotePerkItem(
+            id: "curated_abc_alipay_unionpay",
+            title: "农业银行 · 天天返现 / 支付宝与云闪付立减",
+            summary: "农行掌银信用卡频道领「天天返现 / 浓情相伴」报名，搭配支付宝/云闪付支付满减，单笔达标返现直接入账。",
+            bankNames: ["农业银行"],
+            channels: ["alipay", "unionpay", "bank"],
+            cities: [],
+            sourceName: "精选常驻",
+            linkURL: nil,
+            publishedAt: nil,
+            scheduleType: "monthly",
+            weekday: 6,
+            dayOfMonth: 1,
+            hour: 9,
+            minute: 58
+        ),
+        RemotePerkItem(
+            id: "curated_icbc_aigou_cashback",
+            title: "工商银行 · 爱购立减 & 刷卡金天天抽",
+            summary: "工银e生活 / 工行微信公号参与「爱购消费季」「刷卡金天天抽」，支付宝/微信/云闪付渠道消费自动抵扣刷卡金。",
+            bankNames: ["工商银行"],
+            channels: ["alipay", "unionpay", "bank"],
+            cities: [],
+            sourceName: "精选常驻",
+            linkURL: nil,
+            publishedAt: nil,
+            scheduleType: "weekly",
+            weekday: 6,
+            dayOfMonth: 1,
+            hour: 10,
+            minute: 0
+        ),
+        RemotePerkItem(
+            id: "curated_ccb_city_life",
+            title: "建设银行 · 建行生活城市专区 & 支付宝/龙支付立减",
+            summary: "建行生活 App 领所在城市餐饮商超满减券，搭配支付宝/微信支付建行信用卡立减金与周六生活惠。",
+            bankNames: ["建设银行"],
+            channels: ["alipay", "bank", "city"],
+            cities: [],
+            sourceName: "精选常驻",
+            linkURL: nil,
+            publishedAt: nil,
+            scheduleType: "weekly",
+            weekday: 7,
+            dayOfMonth: 1,
+            hour: 9,
+            minute: 58
+        ),
+        RemotePerkItem(
+            id: "curated_cmb_bocom_citic_alipay",
+            title: "招行 / 交行 / 中信 · 支付宝 & 云闪付周促立减",
+            summary: "每周三（招行）、每周五（交行最红星期五）、中信9分享兑及各行支付宝/云闪付满减券集中开抢。",
+            bankNames: ["招商银行", "交通银行", "中信银行"],
+            channels: ["alipay", "unionpay", "bank"],
+            cities: [],
+            sourceName: "精选常驻",
+            linkURL: nil,
+            publishedAt: nil,
+            scheduleType: "weekly",
+            weekday: 6,
+            dayOfMonth: 1,
+            hour: 9,
+            minute: 58
         )
     ]
 
@@ -122,9 +252,29 @@ final class PerkFeedService {
     func loadSources() -> [PerkFeedSource] {
         guard let raw = defaults.string(forKey: Self.defaultSourcesKey),
               let data = raw.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode([PerkFeedSource].self, from: data),
+              var decoded = try? JSONDecoder().decode([PerkFeedSource].self, from: data),
               !decoded.isEmpty else {
             return Self.defaultSources
+        }
+        // Migrate old raw.githubusercontent.com default URL to China-accessible jsDelivr CDN
+        var migrated = false
+        for idx in decoded.indices {
+            if decoded[idx].id == "cardvault_github_feed" && decoded[idx].urlString.contains("raw.githubusercontent.com") {
+                decoded[idx].urlString = "https://cdn.jsdelivr.net/gh/joral1993/CardVault@main/feeds/perks-feed.json"
+                decoded[idx].name = "CardVault 每日羊毛源 (国内高速 CDN)"
+                migrated = true
+            }
+        }
+        // Remove deprecated 403 default SMZDM direct RSS if unchanged
+        let beforeCount = decoded.count
+        decoded.removeAll { $0.id == "smzdm_youhui_rss" }
+        if decoded.count != beforeCount { migrated = true }
+        if decoded.isEmpty {
+            decoded = Self.defaultSources
+            migrated = true
+        }
+        if migrated {
+            saveSources(decoded)
         }
         return decoded
     }
@@ -150,10 +300,14 @@ final class PerkFeedService {
     }
 
     func loadCachedItems() -> [RemotePerkItem] {
-        guard let data = try? Data(contentsOf: cacheURL) else { return [] }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return (try? decoder.decode([RemotePerkItem].self, from: data)) ?? []
+        if let data = try? Data(contentsOf: cacheURL) {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            if let decoded = try? decoder.decode([RemotePerkItem].self, from: data), !decoded.isEmpty {
+                return decoded
+            }
+        }
+        return Self.builtInFallbackItems
     }
 
     func saveCachedItems(_ items: [RemotePerkItem]) {
@@ -186,32 +340,50 @@ final class PerkFeedService {
         let session = URLSession(configuration: config)
 
         for source in sources {
-            guard let url = URL(string: source.urlString.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-                failed += 1
-                continue
+            let candidateURLs: [String]
+            if source.id == "cardvault_github_feed" {
+                var urls = [source.urlString.trimmingCharacters(in: .whitespacesAndNewlines)]
+                for fallback in Self.defaultFeedFallbackURLs where !urls.contains(fallback) {
+                    urls.append(fallback)
+                }
+                candidateURLs = urls
+            } else {
+                candidateURLs = [source.urlString.trimmingCharacters(in: .whitespacesAndNewlines)]
             }
-            do {
-                var request = URLRequest(url: url)
-                request.httpMethod = "GET"
-                request.setValue("CardVault/1.0 (ReadOnly)", forHTTPHeaderField: "User-Agent")
-                let (data, response) = try await session.data(for: request)
-                if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                    failed += 1
+
+            var sourceSucceeded = false
+            for candidate in candidateURLs {
+                guard let url = URL(string: candidate) else { continue }
+                do {
+                    var request = URLRequest(url: url)
+                    request.httpMethod = "GET"
+                    request.cachePolicy = .reloadIgnoringLocalCacheData
+                    request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
+                    let (data, response) = try await session.data(for: request)
+                    if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                        continue
+                    }
+                    let parsed: [RemotePerkItem]
+                    switch source.kind {
+                    case .json:
+                        parsed = try Self.parseJSONFeed(data: data, fallbackSourceName: source.name)
+                    case .rss:
+                        parsed = Self.parseRSSFeed(data: data, sourceName: source.name)
+                    }
+                    for item in parsed where !seenInBatch.contains(item.id) {
+                        seenInBatch.insert(item.id)
+                        aggregated.append(item)
+                    }
+                    sourceSucceeded = true
+                    break
+                } catch {
                     continue
                 }
-                let parsed: [RemotePerkItem]
-                switch source.kind {
-                case .json:
-                    parsed = try Self.parseJSONFeed(data: data, fallbackSourceName: source.name)
-                case .rss:
-                    parsed = Self.parseRSSFeed(data: data, sourceName: source.name)
-                }
-                for item in parsed where !seenInBatch.contains(item.id) {
-                    seenInBatch.insert(item.id)
-                    aggregated.append(item)
-                }
+            }
+
+            if sourceSucceeded {
                 succeeded += 1
-            } catch {
+            } else {
                 failed += 1
             }
         }

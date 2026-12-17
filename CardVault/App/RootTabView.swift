@@ -51,8 +51,13 @@ struct RootTabView: View {
                     Button {
                         Task { await requestUnlock() }
                     } label: {
-                        Label("解锁卡册", systemImage: "faceid")
-                            .padding(.horizontal, 12)
+                        HStack(spacing: 6) {
+                            Image(systemName: "faceid")
+                            Text("解锁卡册")
+                        }
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)

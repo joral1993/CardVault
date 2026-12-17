@@ -234,7 +234,15 @@ struct RepaymentView: View {
                         Button {
                             Task { await syncRemoteFeed() }
                         } label: {
-                            Label("立即拉取最新羊毛", systemImage: "arrow.clockwise")
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.subheadline.weight(.semibold))
+                                Text("立即拉取最新羊毛")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 4)
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(isSyncingFeed)
@@ -352,7 +360,7 @@ struct RepaymentView: View {
         if result.succeededSources > 0 {
             feedStatusText = "已更新 \(result.totalItems) 条"
         } else {
-            feedStatusText = "网络请求失败，显示缓存"
+            feedStatusText = "当前离线 · 已展示精选"
         }
     }
 

@@ -60,10 +60,11 @@ struct CardDetailView: View {
                             try? modelContext.save()
                         }
                     } label: {
-                        Label(
-                            card.shouldDisplayAsHorizontal ? "切换为竖版展示" : "切换为横版展示",
-                            systemImage: "rotate.left"
-                        )
+                        HStack(spacing: 6) {
+                            Image(systemName: "rotate.left")
+                            Text(card.shouldDisplayAsHorizontal ? "切换为竖版展示" : "切换为横版展示")
+                        }
+                        .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -75,16 +76,25 @@ struct CardDetailView: View {
                         Button {
                             showingManualRecord = true
                         } label: {
-                            Label("记一笔", systemImage: "plus.circle.fill")
-                                .frame(maxWidth: .infinity)
+                            HStack(spacing: 6) {
+                                Image(systemName: "plus.circle.fill")
+                                Text("记一笔")
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
 
                         Button {
                             showingOCRImport = true
                         } label: {
-                            Label("截图识图", systemImage: "doc.viewfinder")
-                                .frame(maxWidth: .infinity)
+                            HStack(spacing: 6) {
+                                Image(systemName: "doc.viewfinder")
+                                Text("截图识图")
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
                     }
