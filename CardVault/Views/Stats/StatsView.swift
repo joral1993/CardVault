@@ -33,7 +33,11 @@ struct StatsView: View {
     }
 
     private var monthExpenseTotal: Decimal {
-        cardTotals.reduce(Decimal.zero) { $0 + $1.expenseTotal }
+        cardTotals.reduce(Decimal.zero) { $0 + $1.netSpendingTotal }
+    }
+
+    private var monthRefundTotal: Decimal {
+        cardTotals.reduce(Decimal.zero) { $0 + $1.refundTotal }
     }
 
     private var monthIncomeTotal: Decimal {
@@ -45,7 +49,7 @@ struct StatsView: View {
             if chartShowsIncome {
                 return $0.incomeTotal > $1.incomeTotal
             }
-            return $0.expenseTotal > $1.expenseTotal
+            return $0.netSpendingTotal > $1.netSpendingTotal
         }
     }
 
@@ -54,7 +58,7 @@ struct StatsView: View {
             if chartShowsIncome {
                 return $0.incomeTotal > $1.incomeTotal
             }
-            return $0.expenseTotal > $1.expenseTotal
+            return $0.netSpendingTotal > $1.netSpendingTotal
         }
     }
 
@@ -94,12 +98,17 @@ struct StatsView: View {
 
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("本月总支出")
+                                Text("本月净消费（去退款）")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Text("-\(CurrencyFormatter.rmb(monthExpenseTotal))")
                                     .font(.title3.bold().monospacedDigit())
                                     .foregroundStyle(.primary)
+                                if monthRefundTotal > 0 {
+                                    Text("已扣退款 \(CurrencyFormatter.rmb(monthRefundTotal))")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
@@ -170,8 +179,13 @@ struct StatsView: View {
                                 }
                                 Spacer()
                                 VStack(alignment: .trailing, spacing: 2) {
-                                    Text("支 -\(CurrencyFormatter.rmb(bank.expenseTotal))")
+                                    Text("实付 -\(CurrencyFormatter.rmb(bank.netSpendingTotal))")
                                         .font(.subheadline.monospacedDigit().bold())
+                                    if bank.refundTotal > 0 {
+                                        Text("已退 \(CurrencyFormatter.rmb(bank.refundTotal))")
+                                            .font(.caption2.monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                    }
                                     if bank.incomeTotal > 0 {
                                         Text("收 +\(CurrencyFormatter.rmb(bank.incomeTotal))")
                                             .font(.caption.monospacedDigit().bold())
@@ -182,7 +196,7 @@ struct StatsView: View {
                         }
                     } else {
                         Chart(sortedCardTotals.prefix(8)) { item in
-                            let val = chartShowsIncome ? item.incomeTotal : item.expenseTotal
+                            let val = chartShowsIncome ? item.incomeTotal : item.netSpendingTotal
                             BarMark(
                                 x: .value("金额", NSDecimalNumber(decimal: max(0, val)).doubleValue),
                                 y: .value("卡片", "\(item.card.displayTitle)(\(item.card.lastFourDigits))")
@@ -222,8 +236,13 @@ struct StatsView: View {
                                     }
                                     Spacer()
                                     VStack(alignment: .trailing, spacing: 2) {
-                                        Text("支 -\(CurrencyFormatter.rmb(item.expenseTotal))")
+                                        Text("实付 -\(CurrencyFormatter.rmb(item.netSpendingTotal))")
                                             .font(.subheadline.monospacedDigit().bold())
+                                        if item.refundTotal > 0 {
+                                            Text("已退 \(CurrencyFormatter.rmb(item.refundTotal))")
+                                                .font(.caption2.monospacedDigit())
+                                                .foregroundStyle(.secondary)
+                                        }
                                         if item.incomeTotal > 0 {
                                             Text("收 +\(CurrencyFormatter.rmb(item.incomeTotal))")
                                                 .font(.caption.monospacedDigit().bold())

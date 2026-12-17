@@ -44,9 +44,22 @@ final class SpendingStatsEngineTests: XCTestCase {
         XCTAssertEqual(totals.count, 2)
         XCTAssertEqual(totals[0].card.id, activeCard.id)
         XCTAssertEqual(totals[0].expenseTotal, Decimal(string: "620.50")!)
+        XCTAssertEqual(totals[0].refundTotal, Decimal(string: "20.50")!)
+        XCTAssertEqual(totals[0].netSpendingTotal, Decimal(string: "600.00")!)
         XCTAssertEqual(totals[0].incomeTotal, Decimal(string: "5020.50")!)
+        XCTAssertEqual(
+            SpendingStatsEngine.monthlyNetSpending(
+                for: activeCard,
+                records: [r1, r2, rRepay, r3, rArchived, rOtherMonth],
+                year: 2026,
+                month: 12,
+                calendar: calendar
+            ),
+            Decimal(string: "600.00")!
+        )
         XCTAssertEqual(totals[1].card.id, archivedCard.id)
         XCTAssertEqual(totals[1].expenseTotal, Decimal(string: "300.00")!)
+        XCTAssertEqual(totals[1].netSpendingTotal, Decimal(string: "300.00")!)
         XCTAssertEqual(totals[1].incomeTotal, Decimal.zero)
     }
 

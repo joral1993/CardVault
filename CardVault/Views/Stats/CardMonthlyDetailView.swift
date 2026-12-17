@@ -26,6 +26,14 @@ struct CardMonthlyDetailView: View {
         monthRecords.reduce(Decimal.zero) { $0 + $1.expenseAmount }
     }
 
+    private var refundTotal: Decimal {
+        monthRecords.reduce(Decimal.zero) { $0 + ($1.transactionType == .refund ? $1.amount : 0) }
+    }
+
+    private var netSpendTotal: Decimal {
+        max(Decimal.zero, expenseTotal - refundTotal)
+    }
+
     private var incomeTotal: Decimal {
         monthRecords.reduce(Decimal.zero) { $0 + $1.incomeAmount }
     }
@@ -33,15 +41,20 @@ struct CardMonthlyDetailView: View {
     var body: some View {
         List {
             Section {
-                CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(expenseTotal))
+                CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(netSpendTotal))
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                     .listRowBackground(Color.clear)
 
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("本月支出").font(.caption).foregroundStyle(.secondary)
-                        Text("-\(CurrencyFormatter.rmb(expenseTotal))")
+                        Text("本月实付（去退款）").font(.caption).foregroundStyle(.secondary)
+                        Text("-\(CurrencyFormatter.rmb(netSpendTotal))")
                             .font(.headline.monospacedDigit())
+                        if refundTotal > 0 {
+                            Text("已扣退款 \(CurrencyFormatter.rmb(refundTotal))")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 

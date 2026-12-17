@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
@@ -9,6 +10,9 @@ struct SettingsView: View {
     @AppStorage("appLockEnabled") private var appLockEnabled = false
     @AppStorage("repaymentReminderEnabled") private var repaymentReminderEnabled = false
     @AppStorage("repaymentReminderLeadDays") private var repaymentReminderLeadDays = 3
+    @AppStorage(AutoBackupService.enabledKey) private var autoBackupEnabled = true
+    @AppStorage(AutoBackupService.hourKey) private var autoBackupHour = 6
+    @AppStorage(AutoBackupService.minuteKey) private var autoBackupMinute = 0
 
     // Export state
     @State private var showingExportSheet = false
@@ -16,6 +20,11 @@ struct SettingsView: View {
     @State private var exportPassphrase = ""
     @State private var exportDocument: CardVaultBackupDocument?
     @State private var showingFileExporter = false
+
+    // Auto backup state
+    @State private var showingFolderPicker = false
+    @State private var localAutoBackups: [AutoBackupRecord] = []
+    @State private var externalFolderName: String? = AutoBackupService.shared.externalFolderDisplayName
 
     // Import state
     @State private var showingFileImporter = false
@@ -78,6 +87,88 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("开启每日自动本地备份", isOn: $autoBackupEnabled)
+                        .onChange(of: autoBackupEnabled) { _, _ in
+                            DailyBackgroundSyncManager.shared.scheduleNextRefresh()
+                        }
+
+                    if autoBackupEnabled {
+                        DatePicker(
+                            "每日备份时间",
+                            selection: Binding(
+                                get: {
+                                    Calendar.current.date(bySettingHour: autoBackupHour, minute: autoBackupMinute, second: 0, of: Date()) ?? Date()
+                                },
+                                set: { newDate in
+                                    let c = Calendar.current.dateComponents([.hour, .minute], from: newDate)
+                                    autoBackupHour = c.hour ?? 6
+                                    autoBackupMinute = c.minute ?? 0
+                                    DailyBackgroundSyncManager.shared.scheduleNextRefresh()
+                                }
+                            ),
+                            displayedComponents: .hourAndMinute
+                        )
+
+                        if let last = AutoBackupService.shared.lastBackupDate {
+                            LabeledContent("最近自动备份", value: last.formatted(date: .abbreviated, time: .shortened))
+                        }
+
+                        Button {
+                            showingFolderPicker = true
+                        } label: {
+                            HStack {
+                                Label("同步保存到外部目录（防重装丢失）", systemImage: "folder.badge.plus")
+                                Spacer()
+                                Text(externalFolderName ?? "未绑定")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        if externalFolderName != nil {
+                            Button("解绑外部备份目录", role: .destructive) {
+                                AutoBackupService.shared.clearExternalFolder()
+                                externalFolderName = nil
+                            }
+                            .font(.caption)
+                        }
+
+                        Button {
+                            runManualAutoBackup()
+                        } label: {
+                            Label("立即执行一次本地自动备份", systemImage: "arrow.triangle.2.circlepath")
+                        }
+
+                        Button {
+                            UIPasteboard.general.string = "cardvault://daily-sync"
+                            showAlert(
+                                title: "已复制快捷指令链接",
+                                message: "打开 iPhone「快捷指令 → 自动化 → 每天 06:00 → 打开 URL」粘贴 cardvault://daily-sync，即可每天早上 6:00 准点自动备份并拉取羊毛线报。"
+                            )
+                        } label: {
+                            Label("复制早 6:00 快捷指令链接", systemImage: "link")
+                        }
+
+                        if !localAutoBackups.isEmpty {
+                            DisclosureGroup("查看已保存的本地自动备份（最近 \(localAutoBackups.count) 份）") {
+                                ForEach(localAutoBackups) { item in
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.fileName).font(.caption.monospaced())
+                                        Text("\(item.createdAt.formatted(date: .abbreviated, time: .shortened)) · \(ByteCountFormatter.string(fromByteCount: Int64(item.byteCount), countStyle: .file))")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("每日定时自动备份（默认早 6:00）")
+                } footer: {
+                    Text("自动备份默认保存在「文件 App → 我的 iPhone → CardVault → AutoBackups」（滚动保留最近 7 份，不含明文敏感密码）；绑定外部 iCloud 目录后可防止 SideStore 重装清空沙盒。")
+                }
+
+                Section {
                     Button {
                         exportIncludeSecrets = false
                         exportPassphrase = ""
@@ -92,18 +183,38 @@ struct SettingsView: View {
                         Label("从「文件」App 导入恢复", systemImage: "square.and.arrow.down")
                     }
                 } header: {
-                    Text("数据备份（防 SideStore 重装丢数据）")
+                    Text("手动备份与恢复")
                 } footer: {
-                    Text("建议定期将 .cardvault 备份文件导出到 iPhone「文件」或 iCloud 云盘。默认导入采用智能合并模式，不会误清空未导出的 Keychain 敏感字段。")
+                    Text("默认导入采用智能合并模式，不会误清空未导出的 Keychain 敏感字段。")
                 }
 
                 Section("关于卡册") {
-                    LabeledContent("版本", value: "1.0.0")
-                    LabeledContent("网络权限", value: "100% 纯离线 · 零联网")
+                    LabeledContent("版本", value: "1.1.0")
+                    LabeledContent("隐私模式", value: "账单与卡号纯本地 · 羊毛单向只读")
                     LabeledContent("已收录卡片", value: "\(allCards.count) 张")
                 }
             }
             .navigationTitle("设置")
+            .fileImporter(
+                isPresented: $showingFolderPicker,
+                allowedContentTypes: [.folder],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    if let url = urls.first {
+                        do {
+                            try AutoBackupService.shared.saveExternalFolder(url: url)
+                            externalFolderName = AutoBackupService.shared.externalFolderDisplayName
+                            showAlert(title: "绑定成功", message: "后续每日自动备份将同步保存到「\(url.lastPathComponent)」。")
+                        } catch {
+                            showAlert(title: "绑定目录失败", message: error.localizedDescription)
+                        }
+                    }
+                case .failure(let error):
+                    showAlert(title: "选择目录失败", message: error.localizedDescription)
+                }
+            }
             .sheet(isPresented: $showingExportSheet) {
                 exportConfigSheet
             }
@@ -122,6 +233,10 @@ struct SettingsView: View {
                 case .failure(let error):
                     showAlert(title: "导出失败", message: error.localizedDescription)
                 }
+            }
+            .onAppear {
+                localAutoBackups = AutoBackupService.shared.listLocalBackups()
+                externalFolderName = AutoBackupService.shared.externalFolderDisplayName
             }
             .fileImporter(
                 isPresented: $showingFileImporter,
@@ -281,6 +396,19 @@ struct SettingsView: View {
             )
         } catch {
             showAlert(title: "恢复失败", message: error.localizedDescription)
+        }
+    }
+
+    private func runManualAutoBackup() {
+        do {
+            if let url = try AutoBackupService.shared.performBackupIfNeeded(cards: allCards, force: true) {
+                localAutoBackups = AutoBackupService.shared.listLocalBackups()
+                showAlert(title: "自动备份成功", message: "已保存到本地 AutoBackups/\(url.lastPathComponent)。")
+            } else {
+                showAlert(title: "暂无需备份", message: "请先在「卡册」中添加至少一张卡片。")
+            }
+        } catch {
+            showAlert(title: "自动备份失败", message: error.localizedDescription)
         }
     }
 

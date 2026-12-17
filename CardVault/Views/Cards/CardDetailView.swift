@@ -38,7 +38,7 @@ struct CardDetailView: View {
         periodRecords.contains { $0.sortOrder != nil }
     }
 
-    private var periodTotals: (expense: Decimal, income: Decimal) {
+    private var periodTotals: (expense: Decimal, refund: Decimal, netSpend: Decimal, income: Decimal) {
         SpendingStatsEngine.cycleTotals(records: card.records, in: currentPeriodInterval)
     }
 
@@ -47,7 +47,7 @@ struct CardDetailView: View {
             Section {
                 HStack {
                     Spacer()
-                    CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(periodTotals.expense))
+                    CardFaceView(card: card, monthlySpendText: CurrencyFormatter.rmb(periodTotals.netSpend))
                     Spacer()
                 }
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
@@ -212,8 +212,18 @@ struct CardDetailView: View {
                     .pickerStyle(.segmented)
                 }
 
-                LabeledContent(useBillingCycle ? "本期支出" : "本月支出", value: "-\(CurrencyFormatter.rmb(periodTotals.expense))")
+                VStack(alignment: .leading, spacing: 4) {
+                    LabeledContent(
+                        useBillingCycle ? "本期实际消费（已去退款）" : "本月实际消费（已去退款）",
+                        value: "-\(CurrencyFormatter.rmb(periodTotals.netSpend))"
+                    )
                     .font(.headline)
+                    if periodTotals.refund > 0 {
+                        Text("原始支出 \(CurrencyFormatter.rmb(periodTotals.expense)) · 已扣退款 \(CurrencyFormatter.rmb(periodTotals.refund))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 LabeledContent(useBillingCycle ? "本期收入 / 入账" : "本月收入 / 入账", value: "+\(CurrencyFormatter.rmb(periodTotals.income))")
                     .font(.subheadline.bold())
                     .foregroundStyle(.green)

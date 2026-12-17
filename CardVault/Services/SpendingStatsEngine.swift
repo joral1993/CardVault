@@ -4,22 +4,33 @@ struct CardSpendingSummary: Identifiable {
     let id: UUID
     let card: BankCard
     let expenseTotal: Decimal
+    let refundTotal: Decimal
     let incomeTotal: Decimal
     let recordCount: Int
     let records: [SpendingRecord]
 
-    var totalAmount: Decimal { expenseTotal }
+    /// Real spending for the period after deducting refunds (excludes repayments & general income).
+    var netSpendingTotal: Decimal {
+        max(Decimal.zero, expenseTotal - refundTotal)
+    }
+
+    var totalAmount: Decimal { netSpendingTotal }
 }
 
 struct BankSpendingSummary: Identifiable {
     let id: String
     let bankName: String
     let expenseTotal: Decimal
+    let refundTotal: Decimal
     let incomeTotal: Decimal
     let cardCount: Int
     let recordCount: Int
 
-    var totalAmount: Decimal { expenseTotal }
+    var netSpendingTotal: Decimal {
+        max(Decimal.zero, expenseTotal - refundTotal)
+    }
+
+    var totalAmount: Decimal { netSpendingTotal }
 }
 
 struct MonthlyTrendPoint: Identifiable {
@@ -64,13 +75,15 @@ struct SpendingStatsEngine {
         for (cardId, cardRecords) in grouped {
             guard let card = cardMap[cardId] else { continue }
             let expense = cardRecords.reduce(Decimal.zero) { $0 + $1.expenseAmount }
+            let refund = cardRecords.reduce(Decimal.zero) { $0 + ($1.transactionType == .refund ? $1.amount : 0) }
             let income = cardRecords.reduce(Decimal.zero) { $0 + $1.incomeAmount }
-            let sorted = cardRecords.sorted { $0.date > $1.date }
+            let sorted = cardRecords.sorted(by: SpendingRecord.compareDisplayOrder)
             results.append(
                 CardSpendingSummary(
                     id: card.id,
                     card: card,
                     expenseTotal: expense,
+                    refundTotal: refund,
                     incomeTotal: income,
                     recordCount: cardRecords.count,
                     records: sorted
@@ -79,8 +92,8 @@ struct SpendingStatsEngine {
         }
 
         return results.sorted {
-            if $0.expenseTotal != $1.expenseTotal {
-                return $0.expenseTotal > $1.expenseTotal
+            if $0.netSpendingTotal != $1.netSpendingTotal {
+                return $0.netSpendingTotal > $1.netSpendingTotal
             }
             return $0.incomeTotal > $1.incomeTotal
         }
@@ -96,13 +109,14 @@ struct SpendingStatsEngine {
                 id: bankName,
                 bankName: bankName,
                 expenseTotal: items.reduce(Decimal.zero) { $0 + $1.expenseTotal },
+                refundTotal: items.reduce(Decimal.zero) { $0 + $1.refundTotal },
                 incomeTotal: items.reduce(Decimal.zero) { $0 + $1.incomeTotal },
                 cardCount: items.count,
                 recordCount: items.reduce(0) { $0 + $1.recordCount }
             )
         }.sorted {
-            if $0.expenseTotal != $1.expenseTotal {
-                return $0.expenseTotal > $1.expenseTotal
+            if $0.netSpendingTotal != $1.netSpendingTotal {
+                return $0.netSpendingTotal > $1.netSpendingTotal
             }
             return $0.incomeTotal > $1.incomeTotal
         }
@@ -131,14 +145,28 @@ struct SpendingStatsEngine {
         }
     }
 
-    static func cycleTotals(records: [SpendingRecord], in interval: DateInterval) -> (expense: Decimal, income: Decimal) {
+    static func cycleTotals(records: [SpendingRecord], in interval: DateInterval) -> (expense: Decimal, refund: Decimal, netSpend: Decimal, income: Decimal) {
         let filtered = records.filter { $0.date >= interval.start && $0.date < interval.end }
         let expense = filtered.reduce(Decimal.zero) { $0 + $1.expenseAmount }
+        let refund = filtered.reduce(Decimal.zero) { $0 + ($1.transactionType == .refund ? $1.amount : 0) }
+        let netSpend = max(Decimal.zero, expense - refund)
         let income = filtered.reduce(Decimal.zero) { $0 + $1.incomeAmount }
-        return (expense, income)
+        return (expense, refund, netSpend, income)
+    }
+
+    static func monthlyNetSpending(
+        for card: BankCard,
+        records: [SpendingRecord],
+        year: Int,
+        month: Int,
+        calendar: Calendar = .current
+    ) -> Decimal {
+        let interval = monthInterval(year: year, month: month, calendar: calendar)
+        let cardRecords = records.filter { $0.card?.id == card.id }
+        return cycleTotals(records: cardRecords, in: interval).netSpend
     }
 
     static func cycleTotal(records: [SpendingRecord], in interval: DateInterval) -> Decimal {
-        cycleTotals(records: records, in: interval).expense
+        cycleTotals(records: records, in: interval).netSpend
     }
 }

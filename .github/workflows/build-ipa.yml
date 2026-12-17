@@ -3,6 +3,10 @@ name: Build Unsigned iOS IPA
 on:
   push:
     branches: [ main, master, "feat/**" ]
+    paths-ignore:
+      - "feeds/**"
+      - "scripts/**"
+      - ".github/workflows/update-perks-feed.yml"
     tags: [ "v*" ]
   workflow_dispatch:
 

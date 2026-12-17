@@ -26,6 +26,31 @@
 	<string>用于保护您的卡册隐私，并在查看完整卡号、CVV 或导出敏感备份时进行身份验证。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>用于选择账单截图进行本地离线文字识别，以及选择自定义银行卡卡面图片。</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.personal.cardvault.dailySync</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.personal.cardvault.url</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>cardvault</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

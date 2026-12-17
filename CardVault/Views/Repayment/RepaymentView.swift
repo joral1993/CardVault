@@ -2,7 +2,8 @@ import SwiftData
 import SwiftUI
 
 enum ReminderTabMode: String, CaseIterable, Identifiable {
-    case perks = "羊毛与提醒"
+    case feed = "每日线报"
+    case perks = "我的提醒"
     case repayment = "还款与免息"
 
     var id: String { rawValue }
@@ -10,14 +11,25 @@ enum ReminderTabMode: String, CaseIterable, Identifiable {
 
 struct RepaymentView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openURL) private var openURL
     @Query private var allCards: [BankCard]
     @Query private var allRecords: [SpendingRecord]
     @Query(sort: [SortDescriptor(\CardReminder.createdAt, order: .reverse)])
     private var allReminders: [CardReminder]
 
-    @State private var mode: ReminderTabMode = .perks
+    @AppStorage(PerkFeedService.preferredCitiesKey) private var preferredCitiesText = ""
+
+    @State private var mode: ReminderTabMode = .feed
     @State private var showingNewReminder = false
+    @State private var showingFeedSettings = false
     @State private var editingReminder: CardReminder?
+
+    @State private var feedItems: [RemotePerkItem] = []
+    @State private var isSyncingFeed = false
+    @State private var feedStatusText: String?
+    @State private var selectedChannelFilter: PerkChannel? = nil
+    @State private var onlyMyBanks = false
+    @State private var onlyMyCities = false
 
     private var activeCreditCards: [BankCard] {
         allCards.filter { !$0.isArchived && $0.cardType == .credit }
@@ -89,15 +101,37 @@ struct RepaymentView: View {
                 .padding(.horizontal)
                 .padding(.vertical, 8)
 
-                if mode == .perks {
+                switch mode {
+                case .feed:
+                    dailyFeedList
+                case .perks:
                     perksAndRemindersList
-                } else {
+                case .repayment:
                     repaymentAndInterestFreeList
                 }
             }
             .navigationTitle(mode.rawValue)
             .toolbar {
-                if mode == .perks {
+                if mode == .feed {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button {
+                            Task { await syncRemoteFeed() }
+                        } label: {
+                            if isSyncingFeed {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "arrow.clockwise")
+                            }
+                        }
+                        .disabled(isSyncingFeed)
+
+                        Button {
+                            showingFeedSettings = true
+                        } label: {
+                            Image(systemName: "slider.horizontal.3")
+                        }
+                    }
+                } else if mode == .perks {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             showingNewReminder = true
@@ -107,6 +141,16 @@ struct RepaymentView: View {
                     }
                 }
             }
+            .onAppear {
+                if feedItems.isEmpty {
+                    feedItems = PerkFeedService.shared.loadCachedItems()
+                }
+            }
+            .sheet(isPresented: $showingFeedSettings) {
+                PerkFeedSettingsSheet {
+                    Task { await syncRemoteFeed() }
+                }
+            }
             .sheet(isPresented: $showingNewReminder) {
                 ReminderFormSheet()
             }
@@ -114,6 +158,230 @@ struct RepaymentView: View {
                 ReminderFormSheet(editingReminder: item)
             }
         }
+    }
+
+    private var filteredFeedItems: [RemotePerkItem] {
+        PerkFeedService.filterItems(
+            feedItems,
+            cards: allCards,
+            preferredCities: PerkFeedService.parseCitiesList(preferredCitiesText),
+            channelFilter: selectedChannelFilter,
+            onlyMyBanks: onlyMyBanks,
+            onlyMyCities: onlyMyCities
+        )
+    }
+
+    private var dailyFeedList: some View {
+        List {
+            Section {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        feedFilterChip(title: "全部", isSelected: selectedChannelFilter == nil && !onlyMyBanks && !onlyMyCities) {
+                            selectedChannelFilter = nil
+                            onlyMyBanks = false
+                            onlyMyCities = false
+                        }
+                        feedFilterChip(title: "我的银行", isSelected: onlyMyBanks) {
+                            onlyMyBanks.toggle()
+                        }
+                        feedFilterChip(title: "支付宝", isSelected: selectedChannelFilter == .alipay) {
+                            selectedChannelFilter = (selectedChannelFilter == .alipay) ? nil : .alipay
+                        }
+                        feedFilterChip(title: "云闪付", isSelected: selectedChannelFilter == .unionpay) {
+                            selectedChannelFilter = (selectedChannelFilter == .unionpay) ? nil : .unionpay
+                        }
+                        feedFilterChip(title: "银行立减", isSelected: selectedChannelFilter == .bank) {
+                            selectedChannelFilter = (selectedChannelFilter == .bank) ? nil : .bank
+                        }
+                        feedFilterChip(title: "城市专区", isSelected: selectedChannelFilter == .city) {
+                            selectedChannelFilter = (selectedChannelFilter == .city) ? nil : .city
+                        }
+                        if !PerkFeedService.parseCitiesList(preferredCitiesText).isEmpty {
+                            feedFilterChip(title: "我的城市", isSelected: onlyMyCities) {
+                                onlyMyCities.toggle()
+                            }
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+
+                HStack {
+                    if let last = PerkFeedService.shared.lastSyncDate {
+                        Text("上次更新：\(last.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("点击右上角刷新按钮拉取今日羊毛线报")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if let feedStatusText {
+                        Text(feedStatusText)
+                            .font(.caption2)
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
+            }
+
+            Section("今日精选 & 订阅线报（\(filteredFeedItems.count)）") {
+                if filteredFeedItems.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(feedItems.isEmpty ? "暂无缓存线报，点击下方按钮立即拉取支付宝 / 云闪付 / 银行与城市专区活动。" : "当前筛选条件下暂无线报，可切换上方标签查看全部。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Button {
+                            Task { await syncRemoteFeed() }
+                        } label: {
+                            Label("立即拉取最新羊毛", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isSyncingFeed)
+                    }
+                    .padding(.vertical, 6)
+                } else {
+                    ForEach(filteredFeedItems) { item in
+                        let isAdded = addedTemplateIds.contains(item.id)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .top) {
+                                Text(item.title)
+                                    .font(.subheadline.bold())
+                                Spacer()
+                                Button {
+                                    Task { await addRemotePerkAsReminder(item) }
+                                } label: {
+                                    Text(isAdded ? "已提醒" : "+ 提醒")
+                                        .font(.caption2.bold())
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(isAdded ? .secondary : .accentColor)
+                                .disabled(isAdded)
+                            }
+
+                            HStack(spacing: 6) {
+                                ForEach(item.parsedChannels.prefix(3)) { ch in
+                                    Text(ch.displayName)
+                                        .font(.caption2.bold())
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(channelColor(ch).opacity(0.14), in: Capsule())
+                                        .foregroundStyle(channelColor(ch))
+                                }
+                                ForEach(item.bankNames.prefix(2), id: \.self) { bank in
+                                    Text(bank)
+                                        .font(.caption2)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.secondary.opacity(0.12), in: Capsule())
+                                        .foregroundStyle(.secondary)
+                                }
+                                ForEach(item.cities.prefix(2), id: \.self) { city in
+                                    Text(city)
+                                        .font(.caption2)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.orange.opacity(0.14), in: Capsule())
+                                        .foregroundStyle(.orange)
+                                }
+                            }
+
+                            if !item.summary.isEmpty && item.summary != item.title {
+                                Text(item.summary)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(3)
+                            }
+
+                            HStack {
+                                Text(item.sourceName)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                if let pub = item.publishedAt {
+                                    Text("· \(pub.formatted(date: .abbreviated, time: .shortened))")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if let link = item.linkURL, let url = URL(string: link) {
+                                    Button("查看原文") {
+                                        openURL(url)
+                                    }
+                                    .font(.caption2.bold())
+                                }
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+        }
+        .refreshable {
+            await syncRemoteFeed()
+        }
+    }
+
+    private func feedFilterChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(isSelected ? .semibold : .regular))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(isSelected ? Color.accentColor : Color.secondary.opacity(0.14), in: Capsule())
+                .foregroundStyle(isSelected ? Color.white : Color.primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func channelColor(_ ch: PerkChannel) -> Color {
+        switch ch {
+        case .alipay: return .blue
+        case .unionpay: return .red
+        case .bank: return .green
+        case .city: return .orange
+        case .other: return .secondary
+        }
+    }
+
+    @MainActor
+    private func syncRemoteFeed() async {
+        isSyncingFeed = true
+        defer { isSyncingFeed = false }
+        let result = await PerkFeedService.shared.syncAllEnabledSources(cards: allCards, notifyNewMatches: false)
+        feedItems = PerkFeedService.shared.loadCachedItems()
+        if result.succeededSources > 0 {
+            feedStatusText = "已更新 \(result.totalItems) 条"
+        } else {
+            feedStatusText = "网络请求失败，显示缓存"
+        }
+    }
+
+    @MainActor
+    private func addRemotePerkAsReminder(_ item: RemotePerkItem) async {
+        _ = await RepaymentNotificationService.requestAuthorization()
+        let matchedCard = allCards.first { card in
+            !card.isArchived && item.bankNames.contains { b in
+                card.bankName.contains(b) || b.contains(card.bankName)
+            }
+        }
+        let newItem = CardReminder(
+            title: item.title,
+            detail: item.summary,
+            bankName: matchedCard?.bankName ?? item.bankNames.first ?? "",
+            cardId: matchedCard?.id,
+            scheduleType: item.resolvedScheduleType,
+            weekday: item.weekday ?? 6,
+            dayOfMonth: item.dayOfMonth ?? 1,
+            onceDate: item.resolvedScheduleType == .once ? Date() : nil,
+            hour: item.hour ?? 9,
+            minute: item.minute ?? 58,
+            isEnabled: true,
+            templateId: item.id
+        )
+        modelContext.insert(newItem)
+        try? modelContext.save()
+        let latest = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? allReminders
+        await RepaymentNotificationService.reschedulePerkReminders(latest)
     }
 
     private var perksAndRemindersList: some View {
@@ -299,18 +567,17 @@ struct RepaymentView: View {
 
     private func monthlySpendForReminder(_ item: CardReminder) -> Decimal {
         let interval = currentMonthInterval
-        return allRecords
-            .filter { rec in
-                guard rec.date >= interval.start && rec.date < interval.end else { return false }
-                if let cardId = item.cardId {
-                    return rec.card?.id == cardId
-                }
-                if !item.bankName.isEmpty {
-                    return rec.card?.bankName == item.bankName
-                }
-                return true
+        let matched = allRecords.filter { rec in
+            guard rec.date >= interval.start && rec.date < interval.end else { return false }
+            if let cardId = item.cardId {
+                return rec.card?.id == cardId
             }
-            .reduce(Decimal.zero) { $0 + $1.expenseAmount }
+            if !item.bankName.isEmpty {
+                return rec.card?.bankName == item.bankName
+            }
+            return true
+        }
+        return SpendingStatsEngine.cycleTotals(records: matched, in: interval).netSpend
     }
 
     @MainActor
