@@ -193,6 +193,7 @@ struct SettingsView: View {
                     LabeledContent("版本", value: "1.1.0")
                     LabeledContent("隐私模式", value: "账单与卡号纯本地 · 羊毛单向只读")
                     LabeledContent("已收录卡片", value: "\(allCards.count) 张")
+                    LabeledContent("已保存提醒", value: "\(allReminders.count) 条")
                 }
             }
             .navigationTitle("设置")
@@ -241,7 +242,7 @@ struct SettingsView: View {
             }
             .fileImporter(
                 isPresented: $showingFileImporter,
-                allowedContentTypes: [.json, .data],
+                allowedContentTypes: [.cardVaultBackup, .json, .data],
                 allowsMultipleSelection: false
             ) { result in
                 handlePickedImportFile(result)
@@ -258,6 +259,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    LabeledContent("备份内容", value: "\(allCards.count) 张卡 · \(allReminders.count) 条提醒")
                     Toggle("包含敏感信息（完整卡号 / CVV / 密码）", isOn: $exportIncludeSecrets)
                     SecureField(
                         exportIncludeSecrets ? "设置备份加密口令（必填）" : "可选：设置加密口令",
@@ -341,9 +343,12 @@ struct SettingsView: View {
             guard ok else { return }
         }
         do {
+            try? modelContext.save()
+            let freshCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? allCards
+            let freshReminders = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? allReminders
             let data = try BackupService.exportBackup(
-                cards: allCards,
-                reminders: allReminders,
+                cards: freshCards,
+                reminders: freshReminders,
                 includeSecrets: exportIncludeSecrets,
                 passphrase: exportPassphrase.isEmpty ? nil : exportPassphrase
             )
@@ -407,9 +412,15 @@ struct SettingsView: View {
 
     private func runManualAutoBackup() {
         do {
-            if let url = try AutoBackupService.shared.performBackupIfNeeded(cards: allCards, reminders: allReminders, force: true) {
+            try? modelContext.save()
+            let freshCards = (try? modelContext.fetch(FetchDescriptor<BankCard>())) ?? allCards
+            let freshReminders = (try? modelContext.fetch(FetchDescriptor<CardReminder>())) ?? allReminders
+            if let url = try AutoBackupService.shared.performBackupIfNeeded(cards: freshCards, reminders: freshReminders, force: true) {
                 localAutoBackups = AutoBackupService.shared.listLocalBackups()
-                showAlert(title: "自动备份成功", message: "已保存到本地 AutoBackups/\(url.lastPathComponent)（含卡片、账单与提醒）。")
+                showAlert(
+                    title: "自动备份成功",
+                    message: "已保存到本地 AutoBackups/\(url.lastPathComponent)（含 \(freshCards.count) 张卡、\(freshReminders.count) 条提醒）。"
+                )
             } else {
                 showAlert(title: "暂无需备份", message: "请先在「卡册」中添加至少一张卡片或提醒。")
             }

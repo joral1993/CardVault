@@ -75,6 +75,33 @@ struct CreditCardCycleEngine {
         return max(0, days)
     }
 
+    static func nextBillingDate(
+        billingDay: Int,
+        from today: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Date {
+        let startToday = calendar.startOfDay(for: today)
+        let comps = calendar.dateComponents([.year, .month], from: startToday)
+        let y = comps.year ?? 2026
+        let m = comps.month ?? 1
+        let thisMonthBilling = clampedDate(year: y, month: m, day: billingDay, calendar: calendar)
+        if thisMonthBilling >= startToday {
+            return thisMonthBilling
+        }
+        let next = addMonths(1, to: (y, m))
+        return clampedDate(year: next.year, month: next.month, day: billingDay, calendar: calendar)
+    }
+
+    static func daysUntilNextBilling(
+        billingDay: Int,
+        from today: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Int {
+        let startToday = calendar.startOfDay(for: today)
+        let next = nextBillingDate(billingDay: billingDay, from: startToday, calendar: calendar)
+        return max(0, calendar.dateComponents([.day], from: startToday, to: next).day ?? 0)
+    }
+
     static func nextDueDate(
         billingDay: Int,
         dueDay: Int?,

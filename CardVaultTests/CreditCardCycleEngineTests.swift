@@ -51,6 +51,19 @@ final class CreditCardCycleEngineTests: XCTestCase {
         XCTAssertEqual(next, date(2026, 12, 28))
     }
 
+    func testNextBillingDateAndDaysUntilNextBillingHandlesSameDayAndNextMonth() {
+        // On Dec 14: billing day 14 -> today (0 days); billing day 18 -> Dec 18 (4 days); billing day 5 -> Jan 5, 2027 (22 days)
+        let today = date(2026, 12, 14)
+        XCTAssertEqual(CreditCardCycleEngine.nextBillingDate(billingDay: 14, from: today, calendar: calendar), date(2026, 12, 14))
+        XCTAssertEqual(CreditCardCycleEngine.daysUntilNextBilling(billingDay: 14, from: today, calendar: calendar), 0)
+
+        XCTAssertEqual(CreditCardCycleEngine.nextBillingDate(billingDay: 18, from: today, calendar: calendar), date(2026, 12, 18))
+        XCTAssertEqual(CreditCardCycleEngine.daysUntilNextBilling(billingDay: 18, from: today, calendar: calendar), 4)
+
+        XCTAssertEqual(CreditCardCycleEngine.nextBillingDate(billingDay: 5, from: today, calendar: calendar), date(2027, 1, 5))
+        XCTAssertEqual(CreditCardCycleEngine.daysUntilNextBilling(billingDay: 5, from: today, calendar: calendar), 22)
+    }
+
     @MainActor
     func testAnnualFeeSwipeProgressRespectsRefundsAndSummarySwipeCount() throws {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)

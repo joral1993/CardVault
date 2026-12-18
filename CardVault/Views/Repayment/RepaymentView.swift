@@ -60,6 +60,18 @@ struct RepaymentView: View {
         }.sorted { $0.days > $1.days }
     }
 
+    private var upcomingBillings: [(card: BankCard, billingDate: Date, daysLeft: Int)] {
+        activeCreditCards.compactMap { card in
+            guard let bDay = card.billingDay else { return nil }
+            let billingDate = CreditCardCycleEngine.nextBillingDate(billingDay: bDay)
+            let daysLeft = CreditCardCycleEngine.daysUntilNextBilling(billingDay: bDay)
+            return (card, billingDate, daysLeft)
+        }.sorted {
+            if $0.daysLeft != $1.daysLeft { return $0.daysLeft < $1.daysLeft }
+            return $0.card.displayTitle < $1.card.displayTitle
+        }
+    }
+
     private var upcomingDues: [(card: BankCard, dueDate: Date, daysLeft: Int)] {
         activeCreditCards.compactMap { card in
             guard let bDay = card.billingDay,
@@ -658,6 +670,39 @@ struct RepaymentView: View {
                                     Text("\(item.days) 天")
                                         .font(.headline.monospacedDigit())
                                         .foregroundStyle(index == 0 ? .green : .primary)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Section("近期账单日到期排行") {
+                    if upcomingBillings.isEmpty {
+                        Text("暂未配置账单日。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(upcomingBillings, id: \.card.id) { item in
+                            NavigationLink {
+                                CardDetailView(card: item.card)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.card.displayTitle).font(.subheadline.bold())
+                                        Text("尾号 \(item.card.lastFourDigits) · 账单日：\(item.billingDate.formatted(date: .abbreviated, time: .omitted))")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text(item.daysLeft == 0 ? "今天出账" : "\(item.daysLeft) 天后")
+                                        .font(.subheadline.bold())
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(
+                                            (item.daysLeft <= 3 ? Color.orange : Color.teal).opacity(0.15),
+                                            in: Capsule()
+                                        )
+                                        .foregroundStyle(item.daysLeft <= 3 ? .orange : .teal)
                                 }
                             }
                         }
