@@ -1,7 +1,768 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T05:38:17Z",
+  "updatedAt": "2026-12-30T13:52:54Z",
   "items": [
+    {
+      "id": "rss_c40c1412aefc",
+      "title": "京东 跨年演唱会 下滑权益二每日抽奖可赢2元无门槛白条立减券/外卖券/机票满减券/跨晚门票等（每日可抽）",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188684019/",
+      "publishedAt": "2026-12-30T13:20:17Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_2fa79d7b0c9d",
+      "title": "京东×农行省钱卡 0.01元购20元省钱卡 含1元无门槛支付立减券×2张等",
+      "summary": "京东",
+      "bankNames": [
+        "农业银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188681855/",
+      "publishedAt": "2026-12-30T11:58:25Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_be17e1f29088",
+      "title": "米切尔·恩德《毛毛》 - 11.16元包邮（拍下立减）",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188676219/",
+      "publishedAt": "2026-12-30T08:51:43Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_7170bc5b5c9d",
+      "title": "《100层的巴士》绘本 - 15.28元包邮（拍下立减）",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188676151/",
+      "publishedAt": "2026-12-30T08:50:55Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_441783838bd7",
+      "title": "京东支付 可领满10-1元支付立减券（每日0点更新可领，每人可领20张） - 领10-1元支付券",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188662513/",
+      "publishedAt": "2026-12-30T06:50:47Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_e471e0b37dff",
+      "title": "京东支付 天天刮余额 每日参与活动次日刮奖可赢随机现金余额/最高30元支付立减券等（每日可领） - 领30元支付立减券",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188662365/",
+      "publishedAt": "2026-12-30T06:49:22Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_76e082b614c2",
+      "title": "青葫芦《复仇者联盟：从终局之战到毁灭之日》夜光珍藏图画册 6-12岁 - 75.05元包邮（拍下立减）",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188663873/",
+      "publishedAt": "2026-12-30T05:57:29Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_706c226faf89",
+      "title": "何捷《作文笑传·西游篇》全8册 - 53.1元包邮（拍下立减）",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188663789/",
+      "publishedAt": "2026-12-30T05:55:53Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_701b1b1e7e66",
+      "title": "智行旅行 购买火车票立减10元，更有酒店、机票券！",
+      "summary": "什么值得买",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/187045397/",
+      "publishedAt": "2026-12-30T00:54:13Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_7a6a8a2e31a9",
+      "title": "珂拉琪 假日海岛胶原唇镜 48.4元到手 超级立减8元+满60减3+淘金币抵0.6 - 48.4元（需用券）",
+      "summary": "天猫精选",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188643386/",
+      "publishedAt": "2026-12-29T19:09:20Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_5178348e59ab",
+      "title": "创维 W653儿童视频手表通话定位内置卡可插卡二合一微信支付宝男孩女孩无游戏4G全网通高清学生电话智能手表 - 过期 | 128元（需用券）",
+      "summary": "天猫精选",
+      "bankNames": [],
+      "channels": [
+        "alipay"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·支付宝",
+      "linkURL": "https://www.smzdm.com/p/188164053/",
+      "publishedAt": "2026-12-21T01:54:29Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_ce5c622d7fd6",
+      "title": "移动端：商颂 外卖机自动接单打单WIFI美团饿了么淘宝闪购京东扫码点单机4G餐饮58mm热敏支付宝无线小票机 - 过期 | 129元（淘金币可抵17.75元起）",
+      "summary": "天猫精选",
+      "bankNames": [],
+      "channels": [
+        "alipay"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·支付宝",
+      "linkURL": "https://www.smzdm.com/p/187912757/",
+      "publishedAt": "2026-12-16T01:34:11Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_bcfb5df56259",
+      "title": "欣沁 NFC屏蔽卡包防消磁防盗刷锡纸信用卡银行卡身份证保护套 10个装 - 17.4元",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/187757324/",
+      "publishedAt": "2026-12-13T01:45:15Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_7b7a68e99da7",
+      "title": "万集科技 支付宝ETC 官方设备办理 隐藏式免贴玻璃95折 全国通用2026年新款 - 78元",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "alipay"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·支付宝",
+      "linkURL": "https://www.smzdm.com/p/187664211/",
+      "publishedAt": "2026-12-11T05:26:27Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_66b6270ff31e",
+      "title": "小米 手环11智能运动健康防水手表血氧睡眠心率监测情侣款微信支付宝11NFC长续航全面屏手环陶瓷版智能 - 289元",
+      "summary": "天猫精选",
+      "bankNames": [],
+      "channels": [
+        "alipay"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·支付宝",
+      "linkURL": "https://www.smzdm.com/p/187550082/",
+      "publishedAt": "2026-12-09T05:23:08Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_8e5f081f9a98",
+      "title": "移动端：商颂 外卖机自动接单打单WIFI美团饿了么淘宝闪购京东扫码点单机4G餐饮58mm热敏支付宝无线小票机 - 过期 | 129元（淘金币可抵19.44元起）",
+      "summary": "天猫精选",
+      "bankNames": [],
+      "channels": [
+        "alipay"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·支付宝",
+      "linkURL": "https://www.smzdm.com/p/187471512/",
+      "publishedAt": "2026-12-08T10:42:05Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_c089b02bdaec",
+      "title": "欣沁 NFC屏蔽卡包防消磁防盗刷锡纸信用卡银行卡身份证保护套 10个装 - 17.8元",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/187312609/",
+      "publishedAt": "2026-12-05T01:43:13Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_777dae35e076",
+      "title": "万集科技 支付宝ETC 官方设备办理 隐藏式免贴玻璃95折 全国通用2026年新款 - 65.05元",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "alipay"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·支付宝",
+      "linkURL": "https://www.smzdm.com/p/187258246/",
+      "publishedAt": "2026-12-04T03:16:46Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_1849c6999c23",
+      "title": "最高88元！兴业信用卡携程程支付，首单减8元 - 0元/最高88元",
+      "summary": "兴业银行信用卡",
+      "bankNames": [
+        "兴业银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/187208359/",
+      "publishedAt": "2026-12-03T08:02:43Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_cb5cc0d38d0b",
+      "title": "满100减10！邮储信用卡12306买票，云闪付支付 - 0元/满100减10",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "unionpay",
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/187208113/",
+      "publishedAt": "2026-12-03T08:01:52Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_16cdc86046f3",
+      "title": "最高12.12元！邮储信用卡支付宝双12，满20天天减 - 0元/满20最高减12.12",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "alipay",
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/187174491/",
+      "publishedAt": "2026-12-02T10:28:26Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_9e1cf8da10c6",
+      "title": "满20减10！邮储信用卡麦当劳，天天可减 - 0元/每日1次",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/187174076/",
+      "publishedAt": "2026-12-02T10:21:06Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_56ec5434a8aa",
+      "title": "匹克 支付宝微信双支付智能手表 匹克正品健康监测多功能运动模式心率 - 192元",
+      "summary": "拼多多",
+      "bankNames": [],
+      "channels": [
+        "alipay"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·支付宝",
+      "linkURL": "https://www.smzdm.com/p/187156899/",
+      "publishedAt": "2026-12-02T06:24:03Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_971ac13cd7de",
+      "title": "万集科技 支付宝ETC 官方设备办理 隐藏式免贴玻璃95折 全国通用2026年新款 - 74.88元",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "alipay"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·支付宝",
+      "linkURL": "https://www.smzdm.com/p/187093178/",
+      "publishedAt": "2026-12-01T03:45:36Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_f1a1a2228623",
+      "title": "得力 扫码枪无线条码枪扫描器激光有线超市支付宝微信收银收款收钱药品追溯快递单仓库一维二维码识别扫描枪 - 过期 | 71.9元",
+      "summary": "天猫精选",
+      "bankNames": [],
+      "channels": [
+        "alipay"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·支付宝",
+      "linkURL": "https://www.smzdm.com/p/187074541/",
+      "publishedAt": "2026-12-01T00:50:29Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_b5cfa1b510b0",
+      "title": "得力 扫码枪无线条码枪扫描器激光有线超市支付宝微信收银收款收钱药品追溯快递单仓库一维二维码识别扫描枪 - 过期 | 71.9元",
+      "summary": "天猫精选",
+      "bankNames": [],
+      "channels": [
+        "alipay"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·支付宝",
+      "linkURL": "https://www.smzdm.com/p/186904893/",
+      "publishedAt": "2026-11-27T17:20:12Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_b2963cb378c1",
+      "title": "男士手机腰包,尼龙手机套支架,钱包带信用卡袋,通用双层皮带扣皮套腰包运动包旅行包所有电话低于 7.2 英寸 - 193.05元",
+      "summary": "亚马逊中国",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186641547/",
+      "publishedAt": "2026-11-23T11:08:09Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_87a32bcae7e4",
+      "title": "满200减10，随机最高66！邮储云闪付8个平台活动汇总 - 0元/免费领",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "unionpay",
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·云闪付",
+      "linkURL": "https://www.smzdm.com/p/186399554/",
+      "publishedAt": "2026-11-19T06:49:50Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_5b0b3834ea33",
+      "title": "交行信用卡 兑国泰航空里数！消费满2万积分兑换加赠 20% - 封顶 2000里数",
+      "summary": "国泰航空公司",
+      "bankNames": [
+        "交通银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186402171/",
+      "publishedAt": "2026-11-19T04:02:29Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_5b37133b172f",
+      "title": "0.1元买10张！邮储信用卡公交地铁5元券包 - 0元/免费领",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186395825/",
+      "publishedAt": "2026-11-19T02:44:39Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_2fae0a70deb1",
+      "title": "满100减10！邮储信用卡12306买票，云闪付支付 - 0元/免费领",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "unionpay",
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186395821/",
+      "publishedAt": "2026-11-19T02:43:54Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_0cb904b28670",
+      "title": "2000分抵1元！邮储信用卡支付宝积分抵现，每天5笔 - 0元/免费领",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "alipay",
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186361967/",
+      "publishedAt": "2026-11-18T09:29:00Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_d2748badfd8b",
+      "title": "笔笔减0.66！邮储信用卡瑞幸，每天1次每月5次 - 0元/免费领",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186309764/",
+      "publishedAt": "2026-11-17T10:00:57Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_e5aa8fa5c36f",
+      "title": "0点抢！邮储信用卡京东支付满800减12，每月1次 - 0元/免费领",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186309743/",
+      "publishedAt": "2026-11-17T10:00:00Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_5abc71b6b692",
+      "title": "满100减6！邮储信用卡淘宝免密，活动期1次 - 0元/免费领",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186309573/",
+      "publishedAt": "2026-11-17T09:59:03Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_e0f326c8ece6",
+      "title": "满50减5！邮储信用卡万达广场4重礼，周六5折 - 0元/免费领",
+      "summary": "中国邮政储蓄银行",
+      "bankNames": [
+        "邮储银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186301973/",
+      "publishedAt": "2026-11-17T08:37:49Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_132dcc47375d",
+      "title": "住3晚付2晚！工银万事达酒店权益，悦榕/朗廷/康得思 - 0元/住3付2",
+      "summary": "中国工商银行",
+      "bankNames": [
+        "工商银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186223646/",
+      "publishedAt": "2026-11-16T06:57:51Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_dba958e7863c",
+      "title": "1元购19元！工行信用卡省钱卡，含6元支付券 - 1元/1元购",
+      "summary": "京东",
+      "bankNames": [
+        "工商银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/185473025/",
+      "publishedAt": "2026-11-16T05:45:03Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_995631d572f1",
+      "title": "满50随机减最高18！农行信用卡京东立减，含45元外卖券",
+      "summary": "中国农业银行信用卡",
+      "bankNames": [
+        "农业银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/186090305/",
+      "publishedAt": "2026-11-13T10:44:02Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_9a762f5fcec7",
+      "title": "满5000减50！兴业信用卡淘天双11满减，三档各1次 - 0元/满5000减50",
+      "summary": "淘宝",
+      "bankNames": [
+        "兴业银行"
+      ],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·信用卡",
+      "linkURL": "https://www.smzdm.com/p/185999310/",
+      "publishedAt": "2026-11-12T06:32:46Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
     {
       "id": "curated_alipay_repay_daily",
       "title": "支付宝 · 区域银行卡信用卡还款立减",
@@ -26,7 +787,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2026-12-30T05:38:17Z"
+      "publishedAt": "2026-12-30T13:52:54Z"
     },
     {
       "id": "curated_alipay_pay_discount",
@@ -45,7 +806,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 55,
-      "publishedAt": "2026-12-30T05:38:17Z"
+      "publishedAt": "2026-12-30T13:52:54Z"
     },
     {
       "id": "curated_unionpay_local_coupon",
@@ -65,7 +826,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2026-12-30T05:38:17Z"
+      "publishedAt": "2026-12-30T13:52:54Z"
     },
     {
       "id": "curated_abc_city_zone",
@@ -86,7 +847,7 @@
       "dayOfMonth": 1,
       "hour": 10,
       "minute": 0,
-      "publishedAt": "2026-12-30T05:38:17Z"
+      "publishedAt": "2026-12-30T13:52:54Z"
     },
     {
       "id": "curated_abc_alipay_unionpay",
@@ -108,7 +869,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2026-12-30T05:38:17Z"
+      "publishedAt": "2026-12-30T13:52:54Z"
     },
     {
       "id": "curated_icbc_aigou_cashback",
@@ -130,7 +891,7 @@
       "dayOfMonth": 1,
       "hour": 10,
       "minute": 0,
-      "publishedAt": "2026-12-30T05:38:17Z"
+      "publishedAt": "2026-12-30T13:52:54Z"
     },
     {
       "id": "curated_ccb_city_life",
@@ -152,7 +913,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2026-12-30T05:38:17Z"
+      "publishedAt": "2026-12-30T13:52:54Z"
     },
     {
       "id": "curated_cmb_bocom_citic_alipay",
@@ -176,7 +937,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2026-12-30T05:38:17Z"
+      "publishedAt": "2026-12-30T13:52:54Z"
     }
   ]
 }
