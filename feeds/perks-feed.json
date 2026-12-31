@@ -1,7 +1,43 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T13:52:54Z",
+  "updatedAt": "2026-12-31T05:39:16Z",
   "items": [
+    {
+      "id": "rss_e4d67002ff39",
+      "title": "OPPO A7 Ultra 手机【补贴立减15%】超抗摔晶钻玻璃 12000mAh七年长寿大电池 新品5G学生AI智能手机 瑞雪白 6+256GB 官方标配【送OPPO蓝牙耳机】 - 2379.15元",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188712369/",
+      "publishedAt": "2026-12-31T04:08:10Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
+    {
+      "id": "rss_1f7a7cbcd310",
+      "title": "OPPO A7 Ultra 新品手机【补贴立减15%】 12000mAh七年长寿大电池 oppoa7ultra 5G学生AI智能手机 沙月灰 6GB+256GB 官方标配【OPPO蓝牙耳机+好礼3选1】 - 2379.15...",
+      "summary": "京东",
+      "bankNames": [],
+      "channels": [
+        "bank"
+      ],
+      "cities": [],
+      "sourceName": "什么值得买·立减",
+      "linkURL": "https://www.smzdm.com/p/188712315/",
+      "publishedAt": "2026-12-31T04:07:10Z",
+      "scheduleType": "once",
+      "weekday": 6,
+      "dayOfMonth": 1,
+      "hour": 9,
+      "minute": 58
+    },
     {
       "id": "rss_c40c1412aefc",
       "title": "京东 跨年演唱会 下滑权益二每日抽奖可赢2元无门槛白条立减券/外卖券/机票满减券/跨晚门票等（每日可抽）",
@@ -724,46 +760,6 @@
       "minute": 58
     },
     {
-      "id": "rss_995631d572f1",
-      "title": "满50随机减最高18！农行信用卡京东立减，含45元外卖券",
-      "summary": "中国农业银行信用卡",
-      "bankNames": [
-        "农业银行"
-      ],
-      "channels": [
-        "bank"
-      ],
-      "cities": [],
-      "sourceName": "什么值得买·信用卡",
-      "linkURL": "https://www.smzdm.com/p/186090305/",
-      "publishedAt": "2026-11-13T10:44:02Z",
-      "scheduleType": "once",
-      "weekday": 6,
-      "dayOfMonth": 1,
-      "hour": 9,
-      "minute": 58
-    },
-    {
-      "id": "rss_9a762f5fcec7",
-      "title": "满5000减50！兴业信用卡淘天双11满减，三档各1次 - 0元/满5000减50",
-      "summary": "淘宝",
-      "bankNames": [
-        "兴业银行"
-      ],
-      "channels": [
-        "bank"
-      ],
-      "cities": [],
-      "sourceName": "什么值得买·信用卡",
-      "linkURL": "https://www.smzdm.com/p/185999310/",
-      "publishedAt": "2026-11-12T06:32:46Z",
-      "scheduleType": "once",
-      "weekday": 6,
-      "dayOfMonth": 1,
-      "hour": 9,
-      "minute": 58
-    },
-    {
       "id": "curated_alipay_repay_daily",
       "title": "支付宝 · 区域银行卡信用卡还款立减",
       "summary": "支付宝搜索「信用卡还款」或进入卡包领区域银行卡还款立减券（多地区农行/工行/建行/交行/中行储蓄卡还款满减 2~15 元），每日 0 点/10 点刷新名额。",
@@ -787,7 +783,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2026-12-30T13:52:54Z"
+      "publishedAt": "2026-12-31T05:39:16Z"
     },
     {
       "id": "curated_alipay_pay_discount",
@@ -806,7 +802,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 55,
-      "publishedAt": "2026-12-30T13:52:54Z"
+      "publishedAt": "2026-12-31T05:39:16Z"
     },
     {
       "id": "curated_unionpay_local_coupon",
@@ -826,7 +822,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2026-12-30T13:52:54Z"
+      "publishedAt": "2026-12-31T05:39:16Z"
     },
     {
       "id": "curated_abc_city_zone",
@@ -847,7 +843,7 @@
       "dayOfMonth": 1,
       "hour": 10,
       "minute": 0,
-      "publishedAt": "2026-12-30T13:52:54Z"
+      "publishedAt": "2026-12-31T05:39:16Z"
     },
     {
       "id": "curated_abc_alipay_unionpay",
@@ -869,7 +865,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2026-12-30T13:52:54Z"
+      "publishedAt": "2026-12-31T05:39:16Z"
     },
     {
       "id": "curated_icbc_aigou_cashback",
@@ -891,7 +887,7 @@
       "dayOfMonth": 1,
       "hour": 10,
       "minute": 0,
-      "publishedAt": "2026-12-30T13:52:54Z"
+      "publishedAt": "2026-12-31T05:39:16Z"
     },
     {
       "id": "curated_ccb_city_life",
@@ -913,7 +909,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2026-12-30T13:52:54Z"
+      "publishedAt": "2026-12-31T05:39:16Z"
     },
     {
       "id": "curated_cmb_bocom_citic_alipay",
@@ -937,7 +933,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2026-12-30T13:52:54Z"
+      "publishedAt": "2026-12-31T05:39:16Z"
     }
   ]
 }
