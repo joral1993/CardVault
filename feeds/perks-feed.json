@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2027-01-01T14:50:33Z",
+  "updatedAt": "2027-01-02T05:28:57Z",
   "items": [
     {
       "id": "rss_e4d67002ff39",
@@ -783,7 +783,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2027-01-01T14:50:33Z"
+      "publishedAt": "2027-01-02T05:28:57Z"
     },
     {
       "id": "curated_alipay_pay_discount",
@@ -802,7 +802,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 55,
-      "publishedAt": "2027-01-01T14:50:33Z"
+      "publishedAt": "2027-01-02T05:28:57Z"
     },
     {
       "id": "curated_unionpay_local_coupon",
@@ -822,7 +822,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2027-01-01T14:50:33Z"
+      "publishedAt": "2027-01-02T05:28:57Z"
     },
     {
       "id": "curated_abc_city_zone",
@@ -843,7 +843,7 @@
       "dayOfMonth": 1,
       "hour": 10,
       "minute": 0,
-      "publishedAt": "2027-01-01T14:50:33Z"
+      "publishedAt": "2027-01-02T05:28:57Z"
     },
     {
       "id": "curated_abc_alipay_unionpay",
@@ -865,7 +865,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2027-01-01T14:50:33Z"
+      "publishedAt": "2027-01-02T05:28:57Z"
     },
     {
       "id": "curated_icbc_aigou_cashback",
@@ -887,7 +887,7 @@
       "dayOfMonth": 1,
       "hour": 10,
       "minute": 0,
-      "publishedAt": "2027-01-01T14:50:33Z"
+      "publishedAt": "2027-01-02T05:28:57Z"
     },
     {
       "id": "curated_ccb_city_life",
@@ -909,7 +909,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2027-01-01T14:50:33Z"
+      "publishedAt": "2027-01-02T05:28:57Z"
     },
     {
       "id": "curated_cmb_bocom_citic_alipay",
@@ -933,7 +933,7 @@
       "dayOfMonth": 1,
       "hour": 9,
       "minute": 58,
-      "publishedAt": "2027-01-01T14:50:33Z"
+      "publishedAt": "2027-01-02T05:28:57Z"
     }
   ]
 }
